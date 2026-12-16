@@ -1,0 +1,8 @@
+build/
+cmake-build-*/
+*.vcd
+*.fst
+*.o
+*.a
+*.so
+.DS_Store

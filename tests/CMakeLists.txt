@@ -1,0 +1,11 @@
+function(rtl2c_add_test name source)
+    add_executable(${name} ${source})
+    target_link_libraries(${name} PRIVATE rtl2c::adapter)
+    target_compile_options(${name} PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+rtl2c_add_test(test_pin_adapter test_pin_adapter.cpp)
+rtl2c_add_test(test_apb_transactor test_apb_transactor.cpp)
+rtl2c_add_test(test_axi_loopback test_axi_loopback.cpp)
+rtl2c_add_test(test_mock_dut_e2e test_mock_dut_e2e.cpp)
