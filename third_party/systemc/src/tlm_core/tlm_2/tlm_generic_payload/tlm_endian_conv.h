@@ -326,9 +326,8 @@ inline void loop_generic0(int new_len, int new_stream_width,
 
         ptrdiff_t he_index = ((ie_addr++) ^ (sizeof_databus - 1))
           - new_start_address + new_sword;  // 64BITFIX //
-        ptrdiff_t be_index = ie_be ? (curr_byte % be_length) : 0;
         COPY(ie_data+curr_byte,
-             ie_be+be_index,  // 64BITRISK no risk of overflow, always positive //
+             ie_be+(curr_byte % be_length),  // 64BITRISK no risk of overflow, always positive //
              he_data+he_index, he_be+he_index);
       }
     }
@@ -424,7 +423,7 @@ tlm_to_hostendian_generic(tlm_generic_payload *txn, unsigned int sizeof_databus)
 ///////////////////////////////////////////////////////////////////////////////
 // function set (1): Utilities
 template<class D>
-inline void copy_d1(uchar *src1, uchar* /*src2*/, uchar *dest1, uchar *dest2) {
+inline void copy_d1(uchar *src1, uchar *src2, uchar *dest1, uchar *dest2) {
   *((D *)dest1) = *((D *)src1);
   *((D *)dest2) = tlm_bool<D>::TLM_TRUE;
 }
@@ -436,22 +435,22 @@ inline void copy_db1(uchar *src1, uchar *src2, uchar *dest1, uchar *dest2) {
 }
 
 template<class D>
-inline void true_b1(uchar* /*src1*/, uchar* /*src2*/, uchar* /*dest1*/, uchar *dest2) {
+inline void true_b1(uchar *src1, uchar *src2, uchar *dest1, uchar *dest2) {
   *((D *)dest2) = tlm_bool<D>::TLM_TRUE;
 }
 
 template<class D>
-inline void copy_b1(uchar* /*src1*/, uchar* src2, uchar* /*dest1*/, uchar *dest2) {
+inline void copy_b1(uchar *src1, uchar *src2, uchar *dest1, uchar *dest2) {
   *((D *)dest2) = *((D *)src2);
 }
 
 template<class D>
-inline void copy_dbyb1(uchar *src1, uchar *src2, uchar *dest1, uchar* /*dest2*/) {
+inline void copy_dbyb1(uchar *src1, uchar *src2, uchar *dest1, uchar *dest2) {
   if(*src2 != TLM_BYTE_DISABLED)  *((D *)src1) = *((D *)dest1);
 }
 
 template<class D>
-inline void copy_dbytrue1(uchar *src1, uchar* /*src2*/, uchar *dest1, uchar* /*dest2*/) {
+inline void copy_dbytrue1(uchar *src1, uchar *src2, uchar *dest1, uchar *dest2) {
   *((D *)src1) = *((D *)dest1);
 }
 
@@ -459,7 +458,7 @@ template<class D> inline void false_b1(uchar *dest1) {
   *((D *)dest1) = tlm_bool<D>::TLM_FALSE;
 }
 
-template<class D> inline void no_b1(uchar* /*dest1*/) {
+template<class D> inline void no_b1(uchar *dest1) {
 }
 
 template<class D,
@@ -469,8 +468,8 @@ template<class D,
 inline int loop_word1(
   int bytes_left, int len0, int lenN, int sizeof_databus,
   uchar *start, uchar *end, uchar *src, uchar *bsrc, uchar *dest, uchar *bdest) {
-  ptrdiff_t d2b_src = bsrc ? bsrc - src : 0;  // 64BITFIX was int //
-  ptrdiff_t d2b_dest = bdest ? bdest - dest : 0;  // 64BITFIX was int //
+  ptrdiff_t d2b_src = bsrc - src;  // 64BITFIX was int //
+  ptrdiff_t d2b_dest = bdest - dest;  // 64BITFIX was int //
   uchar *original_dest = dest;
 
   while(true) {
@@ -644,8 +643,8 @@ inline void copy_dbyb2(D *src1, D *src2, D *dest1, D *dest2) {
 template<class D, void COPY(D *src1, D *src2, D *dest1, D *dest2)>
 inline void loop_aligned2(D *src1, D *src2, D *dest1, D *dest2,
     int words, int words_per_bus) {
-  ptrdiff_t src1to2 = src2 ? (char *)src2 - (char *)src1 : 0;  // 64BITFIX was int and operands were cast to int //
-  ptrdiff_t dest1to2 = dest2 ? (char *)dest2 - (char *)dest1 : 0;  // 64BITFIX was int and operands were cast to int //
+  ptrdiff_t src1to2 = (char *)src2 - (char *)src1;  // 64BITFIX was int and operands were cast to int //
+  ptrdiff_t dest1to2 = (char *)dest2 - (char *)dest1;  // 64BITFIX was int and operands were cast to int //
 
   D *done = src1 + ptrdiff_t(words);  // 64BITFIX //
   D *bus_start = src1;

@@ -23,78 +23,60 @@
 
   Original Author: Philipp A Hartmann, Intel
 
-  Intended to follow std::string_view as defined by ISO/IEC 14882:2017.
+  Intended to follow C++ Library Fundamentals TS
+    http://open-std.org/jtc1/sc22/wg21/docs/papers/2015/n4480.html#string.view
 
-  NOTE: Once C++20 is adopted, all uses can be replaced by std::string_view.
+  NOTE: The types sc_string_view and sc_zstring_view are implementation-
+        defined and should not be used within user models.  After C++17 is
+        fully adopted, all uses shall be replaced by std::string_view.
 
  *****************************************************************************/
 
 #ifndef SYSC_UTILS_STRING_VIEW_H_INCLUDED_
 #define SYSC_UTILS_STRING_VIEW_H_INCLUDED_
 
-#include "sysc/kernel/sc_cmnhdr.h"
-#include <string>
-#include <type_traits> // std::enable_if, std::is_convertible
-#include <string_view>
+#include <sysc/kernel/sc_cmnhdr.h>
+
+#if SC_CPLUSPLUS >= 201402L && defined(__has_include)
+#  if SC_CPLUSPLUS > 201402L && __has_include(<string_view>) /* since C++17 */
+#    define SC_STRING_VIEW_NS_ std
+#    include <string_view>
+   /*  available in Library Fundamentals, ISO/IEC TS 19568:2015 */
+#  elif __has_include(<experimental/string_view>)
+#    define SC_STRING_VIEW_NS_ std::experimental
+#    include <experimental/string_view>
+#  endif
+#else
+// TODO: other ways to detect availability of std::(experimental::)string_view?
+#endif
+
+#ifndef SC_STRING_VIEW_NS_
+// fallback to (mostly compatible) implementation from Boost
+#  include <sysc/packages/boost/utility/string_view.hpp>
+#  define SC_STRING_VIEW_NS_ sc_boost
+#endif // Boost fallback
 
 namespace sc_core {
 
-/// non-owning, constant reference to a string
+/// non-owning, constant reference to a string (implementation-defined)
+typedef SC_STRING_VIEW_NS_::string_view sc_string_view;
 // TODO: add ABI guard against inconsistent configurations
-class sc_string_view
-  : public std::string_view
-{
-  typedef std::string_view base_type;
-  template<typename T> struct enable_if_convertible
-    : std::enable_if<std::is_convertible<T,base_type>::value > {};
-public:
-    // inherit constructors from base class
-    using base_type::base_type;
 
-    // allow same conversions as base class, needed for C++17
-    template<typename T>
-    /* constexpr */ sc_string_view( const T& s
-                                  , typename enable_if_convertible<T>::type* = 0)
-      : base_type(s) {}
-
-  // helper function to create an explicit string copy
-  inline std::string str() const
-    { return std::string( data(), size() ); }
-
-#if SC_CPLUSPLUS <= 201703L // before C++20
-  /* constexpr */ bool starts_with(base_type sv) const /* noexcept */
-    { return size() >= sv.size() && compare(0, sv.size(), sv) == 0; }
-  /* constexpr */ bool starts_with(char c) const /* noexcept */
-    { return !empty() && front() == c; }
-  /* constexpr */ bool starts_with(const char* s) const /* noexcept */
-    { return starts_with( sc_string_view(s) ); }
-
-  /* constexpr */ bool ends_with(base_type sv) const /* noexcept */
-    { return size() >= sv.size() && compare(size() - sv.size(), npos, sv) == 0; }
-  /* constexpr */ bool ends_with(char c) const /* noexcept */
-    { return !empty() && back() == c; }
-  /* constexpr */ bool ends_with(const char* s) const /* noexcept */
-    { return ends_with( sc_string_view(s) ); }
-#endif // before C++20
-};     // class sc_string_view
-
-/// non-owning, constant reference to null-terminated string
+/// non-owning, const-ref to null-terminated string (implementation-defined)
 class sc_zstring_view : public sc_string_view
 {
-  typedef sc_string_view base_type;
-
 public:
   /* constexpr */ sc_zstring_view() /* noexcept */
-    : base_type("") {}
+    : sc_string_view() {}
 
   /* constexpr */ sc_zstring_view(const char* s) /* noexcept */
-    : base_type(SC_LIKELY_(s) ? s : "") {}
+    : sc_string_view(s) {}
 
   sc_zstring_view(const std::string& s) /* noexcept */
-    : base_type(s.c_str()) {} // enforce ending string at first \0 character
+    : sc_string_view(s) {}
 
   /* constexpr */ void swap(sc_zstring_view& s) /* noexcept */
-    { base_type::swap(s); }
+    { sc_string_view::swap(s); }
 
   /* constexpr */ const char* c_str() const /* noexcept */
     { return data(); }
@@ -106,5 +88,6 @@ private:
 
 } // namespace sc_core
 
+#undef SC_STRING_VIEW_NS_
 #endif // SYSC_UTILS_STRING_VIEW_H_INCLUDED_
 // Taf!

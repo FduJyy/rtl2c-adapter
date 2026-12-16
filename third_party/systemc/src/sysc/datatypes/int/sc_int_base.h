@@ -1,5 +1,5 @@
 /*****************************************************************************
- 
+
   Licensed to Accellera Systems Initiative Inc. (Accellera) under one or
   more contributor license agreements.  See the NOTICE file distributed
   with this work for additional information regarding copyright ownership.
@@ -70,12 +70,12 @@
 #define SC_INT_BASE_H
 
 #include "sysc/kernel/sc_cmnhdr.h"
+#include "sysc/kernel/sc_object.h"
 #include "sysc/datatypes/misc/sc_value_base.h"
 #include "sysc/datatypes/int/sc_int_ids.h"
 #include "sysc/datatypes/int/sc_length_param.h"
 #include "sysc/datatypes/int/sc_nbdefs.h"
 #include "sysc/datatypes/int/sc_uint_base.h"
-#include "sysc/utils/sc_iostream.h"
 #include "sysc/utils/sc_temporary.h"
 
 
@@ -104,6 +104,12 @@ class sc_fxnum;
 class sc_fxnum_fast;
 
 } // namespace sc_dt
+
+// extern template instantiations
+namespace sc_core {
+SC_API_TEMPLATE_DECL_ sc_vpool<sc_dt::sc_int_bitref>;
+SC_API_TEMPLATE_DECL_ sc_vpool<sc_dt::sc_int_subref>;
+} // namespace sc_core
 
 namespace sc_dt {
 
@@ -179,8 +185,8 @@ public:
 	{ if (xz_present_p) *xz_present_p = false; return 1; }
     virtual bool concat_get_ctrl( sc_digit* dst_p, int low_i ) const
         {
-	    int bit_mask = 1 << SC_BIT_INDEX(low_i);
-	    int word_i = SC_DIGIT_INDEX(low_i);
+	    int bit_mask = 1 << (low_i % BITS_PER_DIGIT);
+	    int word_i = low_i / BITS_PER_DIGIT;
 
 	    dst_p[word_i] &= ~bit_mask;
 	    return false;
@@ -188,8 +194,8 @@ public:
     virtual bool concat_get_data( sc_digit* dst_p, int low_i ) const
         {
 	    bool non_zero;
-	    int bit_mask = 1 << SC_BIT_INDEX(low_i);
-	    int word_i = SC_DIGIT_INDEX(low_i);
+	    int bit_mask = 1 << (low_i % BITS_PER_DIGIT);
+	    int word_i = low_i / BITS_PER_DIGIT;
 
 	    if ( operator uint64() )
 	    {
@@ -293,6 +299,9 @@ public:
     // other methods
 
     void scan( ::std::istream& is = ::std::cin );
+
+public:
+    static sc_core::sc_vpool<sc_int_bitref> m_pool;
 
 };
 
@@ -514,6 +523,9 @@ public:
 
     void scan( ::std::istream& is = ::std::cin );
 
+public:
+    static sc_core::sc_vpool<sc_int_subref> m_pool;
+
 };
 
 
@@ -554,18 +566,12 @@ class SC_API sc_int_base : public sc_value_base
 
     void check_value() const;
 
-protected:
     void extend_sign()
 	{
 #ifdef DEBUG_SYSTEMC
 	    check_value();
 #endif
-	    if ( m_val & (1ull << (m_len-1)) ) {
-		m_val |= (~UINT_ZERO << (m_len-1));
-	    }
-	    else {
-		m_val &= ( ~UINT_ZERO >> m_ulen );
-	    }
+	    m_val = ( m_val << m_ulen >> m_ulen );
 	}
 
 public:
@@ -581,13 +587,12 @@ public:
 	{ check_length(); extend_sign(); }
 
     sc_int_base( const sc_int_base& a )
-	: sc_value_base(a), m_val( a.m_val ), m_len( a.m_len ), 
+	: sc_value_base(a), m_val( a.m_val ), m_len( a.m_len ),
 	  m_ulen( a.m_ulen )
 	{}
 
     explicit sc_int_base( const sc_int_subref_r& a )
-        : m_val( a ), m_len( a.length() ), 
-	  m_ulen( SC_INTWIDTH - m_len )
+        : m_val( a ), m_len( a.length() ), m_ulen( SC_INTWIDTH - m_len )
         { extend_sign(); }
 
     template< class T >
@@ -628,9 +633,6 @@ public:
 
     sc_int_base& operator = ( const sc_signed& a );
     sc_int_base& operator = ( const sc_unsigned& a );
-
-    inline sc_int_base& operator = ( const sc_signed_subref_r& a );
-    inline sc_int_base& operator = ( const sc_unsigned_subref_r& a );
 
 #ifdef SC_INCLUDE_FX
     sc_int_base& operator = ( const sc_fxval& a );
@@ -694,7 +696,7 @@ public:
 
 
     sc_int_base& operator <<= ( int_type v )
-        { m_val = static_cast<int_type>(static_cast<uint64>(m_val) << v); extend_sign(); return *this; }
+	{ m_val <<= v; extend_sign(); return *this; }
 
     sc_int_base& operator >>= ( int_type v )
 	{ m_val >>= v; /* no sign extension needed */ return *this; }
@@ -705,13 +707,13 @@ public:
     sc_int_base& operator ++ () // prefix
 	{ ++ m_val; extend_sign(); return *this; }
 
-    sc_int_base operator ++ ( int ) // postfix
+    const sc_int_base operator ++ ( int ) // postfix
 	{ sc_int_base tmp( *this ); ++ m_val; extend_sign(); return tmp; }
 
     sc_int_base& operator -- () // prefix
 	{ -- m_val; extend_sign(); return *this; }
 
-    sc_int_base operator -- ( int ) // postfix
+    const sc_int_base operator -- ( int ) // postfix
 	{ sc_int_base tmp( *this ); -- m_val; extend_sign(); return tmp; }
 
 
@@ -744,12 +746,6 @@ public:
     sc_int_bitref&         bit( int i );
     const sc_int_bitref_r& bit( int i ) const;
 
-    sc_int_bitref* temporary_bitref() const
-    {
-        thread_local sc_core::sc_vpool<sc_int_bitref> sc_int_bit_ref_pool(9);
-        return sc_int_bit_ref_pool.allocate();
-    }
-
 
     // part selection
 
@@ -758,12 +754,6 @@ public:
 
     sc_int_subref&         range( int left, int right );
     const sc_int_subref_r& range( int left, int right ) const;
-
-    sc_int_subref* temporary_subref() const
-    {
-        thread_local sc_core::sc_vpool<sc_int_subref> sc_int_subref_pool(9);
-        return sc_int_subref_pool.allocate();
-    }
 
 
     // bit access, without bounds checking or sign extension
@@ -864,6 +854,7 @@ public:
 
     long long_high() const
 	{ return (long) ((m_val >> 32) & UINT64_32ONES); }
+
 
     // explicit conversion to character string
 
@@ -1243,7 +1234,7 @@ sc_int_bitref&
 sc_int_base::operator [] ( int i )
 {
     check_index( i );
-    sc_int_bitref* result_p = temporary_bitref();
+    sc_int_bitref* result_p = sc_int_bitref::m_pool.allocate();
     result_p->initialize(this, i);
     return *result_p;
 }
@@ -1253,7 +1244,7 @@ const sc_int_bitref_r&
 sc_int_base::operator [] ( int i ) const
 {
     check_index( i );
-    sc_int_bitref* result_p = temporary_bitref();
+    sc_int_bitref* result_p = sc_int_bitref::m_pool.allocate();
     result_p->initialize(this, i);
     return *result_p;
 }
@@ -1264,7 +1255,7 @@ sc_int_bitref&
 sc_int_base::bit( int i )
 {
     check_index( i );
-    sc_int_bitref* result_p = temporary_bitref();
+    sc_int_bitref* result_p = sc_int_bitref::m_pool.allocate();
     result_p->initialize(this, i);
     return *result_p;
 }
@@ -1274,7 +1265,7 @@ const sc_int_bitref_r&
 sc_int_base::bit( int i ) const
 {
     check_index( i );
-    sc_int_bitref* result_p = temporary_bitref();
+    sc_int_bitref* result_p = sc_int_bitref::m_pool.allocate();
     result_p->initialize(this, i);
     return *result_p;
 }
@@ -1287,7 +1278,7 @@ sc_int_subref&
 sc_int_base::operator () ( int left, int right )
 {
     check_range( left, right );
-    sc_int_subref* result_p = temporary_subref();
+    sc_int_subref* result_p = sc_int_subref::m_pool.allocate();
     result_p->initialize(this, left, right);
     return *result_p;
 }
@@ -1297,7 +1288,7 @@ const sc_int_subref_r&
 sc_int_base::operator () ( int left, int right ) const
 {
     check_range( left, right );
-    sc_int_subref* result_p = temporary_subref();
+    sc_int_subref* result_p = sc_int_subref::m_pool.allocate();
     result_p->initialize(this, left, right);
     return *result_p;
 }
@@ -1308,7 +1299,7 @@ sc_int_subref&
 sc_int_base::range( int left, int right )
 {
     check_range( left, right );
-    sc_int_subref* result_p = temporary_subref();
+    sc_int_subref* result_p = sc_int_subref::m_pool.allocate();
     result_p->initialize(this, left, right);
     return *result_p;
 }
@@ -1318,7 +1309,7 @@ const sc_int_subref_r&
 sc_int_base::range( int left, int right ) const
 {
     check_range( left, right );
-    sc_int_subref* result_p = temporary_subref();
+    sc_int_subref* result_p = sc_int_subref::m_pool.allocate();
     result_p->initialize(this, left, right);
     return *result_p;
 }

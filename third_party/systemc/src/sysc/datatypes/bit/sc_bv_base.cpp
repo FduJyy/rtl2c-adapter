@@ -81,17 +81,11 @@ sc_bv_base::init( int length_, bool init_value )
     // allocate memory for the data and control words
     m_len = length_;
     m_size = (m_len - 1) / SC_DIGIT_SIZE + 1;
-    if ( m_size > (int)(sizeof(m_base_vec) / sizeof(sc_digit)) ) {
-	m_data = new sc_digit[m_size];
-    }
-    else {
-        m_data = m_base_vec;
-    }
-
+    m_data = new sc_digit[m_size];
     // initialize the bits to 'init_value'
     sc_digit dw = init_value ? ~SC_DIGIT_ZERO : SC_DIGIT_ZERO;
     int sz = m_size;
-    for( int i = 0; i < sz; ++i ) {
+    for( int i = 0; i < sz; ++ i ) {
         m_data[i] = dw;
     }
     clean_tail();
@@ -106,7 +100,7 @@ sc_bv_base::assign_from_string( const std::string& s )
     int s_len = s.length() - 1;
     int min_len = sc_min( len, s_len );
     int i = 0;
-    for( ; i < min_len; ++i ) {
+    for( ; i < min_len; ++ i ) {
         char c = s[s_len - i - 1];
         if( c != '0' && c != '1' ) {
             SC_REPORT_ERROR( sc_core::SC_ID_CANNOT_CONVERT_,
@@ -119,7 +113,7 @@ sc_bv_base::assign_from_string( const std::string& s )
     // if formatted, fill the rest with sign(s), otherwise fill with zeros
     sc_logic_value_t fill = (s[s_len] == 'F' ? sc_logic_value_t( s[0] - '0' )
                                              : sc_logic_value_t( 0 ));
-    for( ; i < len; ++i ) {
+    for( ; i < len; ++ i ) {
         set_bit( i, fill );
     }
 }
@@ -150,7 +144,7 @@ sc_bv_base::sc_bv_base( const sc_bv_base& a )
 {
     // copy the bits
     int sz = m_size;
-    for( int i = 0; i < sz; ++i ) {
+    for( int i = 0; i < sz; ++ i ) {
         m_data[i] = a.m_data[i];
     }
 }
@@ -166,26 +160,16 @@ sc_bv_base::operator = ( const char* a )
 }
 
 
-// +------------------------------------------------------------------------------------------------
-// |"convert_to_bin"
-// | 
-// | This function converts a formatted char string into std::string representation of logic 
-// | values.
-// |
-// | Notes:
-// |   (1) Non-prefixed logic character strings cannot start with '0x' or '0X', because this will 
-// |       be interpreted as the prefix for a hexadecimal value, e.g., 0x10 is a value of 
-// |       hexadecimal 10, not binary 10.
-// |   (2) For sc_bv values an attempt to initialize with X or Z digits will be caught by
-// |       sc_bv_base::assign_from_string().
-// | Arguments:
-// |     s = formatted char string to be converted
-// | Result:
-// |     = s std::string consisting of '0', '1', 'X', and 'Z' characters.
-// +------------------------------------------------------------------------------------------------
-SC_API std::string
+// ----------------------------------------------------------------------------
+
+// convert formatted string to binary string
+
+SC_API const std::string
 convert_to_bin( const char* s )
 {
+    // Beware: logic character strings cannot start with '0x' or '0X',
+    //         because this is seen as a hexadecimal encoding prefix!
+
     if( s == 0 ) {
         SC_REPORT_ERROR(sc_core::SC_ID_CANNOT_CONVERT_,
             "character string is zero" );
@@ -200,29 +184,19 @@ convert_to_bin( const char* s )
     int n = strlen( s );
     int i = 0;
     if( s[0] == '-' || s[0] == '+' ) {
-        ++i;
+        ++ i;
     }
-
-    // If there is a 0 to start the value, attempt to process is as a type prefix:
-
     if( n > (i + 2) && s[i] == '0' )
     {
-	// Look for 0b or 0B prefix followed by a 4-state digit:
-
         if (s[i+1] == 'b' || s[i+1] == 'B' )
         {
-            if ( s[i+2] == '0' || s[i+2] == '1' || 
-	         s[i+2] == 'x' || s[i+2] == 'X' ||
-	         s[i+2] == 'z' || s[i+2] == 'Z' )
+            if ( s[i+2] == '0' || s[i+2] == '1' )
             {
                 std::string str( &s[2] );
                 str += "F";
                 return str;
             }
         }
-
-	// Look for the other potential prefix cases:
-
         if ( s[i+1] == 'b' || s[i+1] == 'B' ||
              s[i+1] == 'c' || s[i+1] == 'C' ||
              s[i+1] == 'd' || s[i+1] == 'D' ||
@@ -250,32 +224,21 @@ convert_to_bin( const char* s )
 
     }
 
-    // If we fall through to here there is no prefix, so treat as four state digits by default:
+    // bin by default
 
     std::string str( s );
     str += "U"; // mark the string as unformatted
     return str;
 }
 
-// +------------------------------------------------------------------------------------------------
-// |"convert_to_fmt"
-// | 
-// | This function converts the supplied binary string of binary digits (1s and 0s) to a
-// | formatted string with the supplied numerical represenation.
-// |
-// | Arguments:
-// |     s        = string of binary digits.
-// |     numrep   = desired numerical representation.
-// |     w_prefix = true if the resulting value should be prefixed, false if not.
-// |
-// | Result:
-// |     formatted string with the desired numerical representation.
-// +------------------------------------------------------------------------------------------------
-SC_API std::string
+// convert binary string to formatted string
+
+SC_API const std::string
 convert_to_fmt( const std::string& s, sc_numrep numrep, bool w_prefix )
 {
     int n = s.length();
     std::string str("0bus");
+    // str += "0bus";
     str += s;
     sc_ufix a( str.c_str(), n, n, SC_TRN, SC_WRAP, 0, SC_ON );
     return a.to_string( numrep, w_prefix );

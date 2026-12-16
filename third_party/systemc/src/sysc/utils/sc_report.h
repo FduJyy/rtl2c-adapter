@@ -127,7 +127,7 @@ public:
 
     sc_report & operator=(const sc_report&);
 
-    virtual ~sc_report() noexcept;
+    virtual ~sc_report() throw();
 
     const char * get_msg_type() const;
 
@@ -152,7 +152,7 @@ public:
 
     bool valid () const;
 
-    virtual const char* what() const noexcept
+    virtual const char* what() const throw()
         {
 	    return m_what;
 	}
@@ -200,15 +200,13 @@ typedef std::exception sc_exception;
 // ----------------------------------------------------------------------------
 
 #define SC_REPORT_INFO( msg_type, msg )    \
-  SC_REPORT_INFO_VERB( msg_type, msg, ::sc_core::SC_MEDIUM )
+    ::sc_core::sc_report_handler::report(  \
+            ::sc_core::SC_INFO, msg_type, msg, __FILE__, __LINE__ )
 
-#define SC_REPORT_INFO_VERB( msg_type, msg, verbosity ) \
-  do { \
-      if( verbosity <= ::sc_core::sc_report_handler::get_verbosity_level() ) \
-          ::sc_core::sc_report_handler::report(                 \
-              ::sc_core::SC_INFO, msg_type, msg, verbosity, __FILE__ , __LINE__ \
-          ); \
-  } while(false)
+#define SC_REPORT_INFO_VERB( msg_type, msg, verbosity )   \
+    ::sc_core::sc_report_handler::report(                 \
+            ::sc_core::SC_INFO, msg_type, msg, verbosity, \
+                               __FILE__ , __LINE__ )
 
 #define SC_REPORT_WARNING( msg_type, msg ) \
     ::sc_core::sc_report_handler::report(  \
@@ -222,6 +220,21 @@ typedef std::exception sc_exception;
     ::sc_core::sc_report_handler::report( \
             ::sc_core::SC_FATAL, msg_type, msg, __FILE__, __LINE__ )
 
+
+// SC_NORETURN_ macro, indicating that a function does not return
+#if SC_CPLUSPLUS >= 201103L && (!defined(_MSC_VER) || _MSC_VER >= 1900)
+// C++11: use standard C++ attribute
+# define SC_NORETURN_ [[noreturn]]
+#else
+# if defined(_MSC_VER)
+#    define SC_NORETURN_ __declspec(noreturn)
+# elif defined(__GNUC__) || defined(__MINGW32__) || defined(__clang__)
+#    define SC_NORETURN_ __attribute__((noreturn))
+# else
+#    define SC_NORETURN_ /* nothing */
+# endif
+#endif // SC_NORETURN_
+
 // ----------------------------------------------------------------------------
 //  FUNCTION : sc_abort()
 //
@@ -229,7 +242,7 @@ typedef std::exception sc_exception;
 //  but may print additional information.
 // ----------------------------------------------------------------------------
 
-[[noreturn]] SC_API void sc_abort();
+SC_NORETURN_ SC_API void sc_abort();
 
 // ----------------------------------------------------------------------------
 //  MACRO : sc_assert(expr)
@@ -251,7 +264,7 @@ typedef std::exception sc_exception;
 
 #endif // defined(NDEBUG) && !defined(SC_ENABLE_ASSERTIONS)
 
-[[noreturn]] SC_API  void
+SC_NORETURN_ SC_API  void
 sc_assertion_failed(const char* msg, const char* file, int line);
 
 extern SC_API const char SC_ID_UNKNOWN_ERROR_[];
@@ -266,6 +279,8 @@ extern SC_API const char SC_ID_ABORT_[];
 extern SC_API const char SC_ID_REGISTER_ID_FAILED_[];
 
 } // namespace sc_core
+
+#undef SC_NORETURN_
 
 #if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
 # pragma warning(pop)

@@ -29,11 +29,18 @@
 
 #ifndef SC_EXPORT_H
 #define SC_EXPORT_H
-#include <typeindex>
+#include <typeinfo>
 
 #include "sysc/communication/sc_communication_ids.h"
 #include "sysc/communication/sc_interface.h"
 #include "sysc/kernel/sc_object.h"
+#include "sysc/utils/sc_typeindex.h"
+
+#if ! defined( SC_DISABLE_VIRTUAL_BIND )
+#  define SC_VIRTUAL_ virtual
+#else
+#  define SC_VIRTUAL_ /* non-virtual */
+#endif
 
 namespace sc_core {
 
@@ -58,7 +65,7 @@ public:
     virtual       const sc_interface* get_interface() const = 0;
 
     // return RTTI information of associated interface
-    virtual std::type_index get_interface_type() const = 0;
+    virtual sc_type_index get_interface_type() const = 0;
 
 protected:
     
@@ -174,7 +181,7 @@ public: // interface access:
 
 
 public: // binding:
-    virtual void bind( IF& interface_ )
+    SC_VIRTUAL_ void bind( IF& interface_ )
     {
         if ( m_interface_p )
         {
@@ -193,7 +200,7 @@ public: // identification:
     virtual const char* kind() const { return "sc_export"; }
 
     // return RTTI information of associated interface
-    virtual std::type_index get_interface_type() const
+    virtual sc_type_index get_interface_type() const
     {
         return typeid( IF );
     }
@@ -260,6 +267,8 @@ private:
 };
 
 } // namespace sc_core
+
+#undef SC_VIRTUAL_
 
 // $Log: sc_export.h,v $
 // Revision 1.7  2011/08/26 20:45:40  acg

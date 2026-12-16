@@ -83,9 +83,4 @@ endif
 
 libsystemc_la_LDFLAGS = $(EXTRA_LDFLAGS) -release $(VERSION)
 
-uninstall-hook:
-	test ! -d "$(includedir)"   || rmdir "$(includedir)"   || true
-	test ! -d "$(pkgconfigdir)" || rmdir "$(pkgconfigdir)" || true
-	test ! -d "$(libarchdir)"   || rmdir "$(libarchdir)"   || true
-
 ## Taf!

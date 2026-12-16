@@ -33,6 +33,10 @@
 #ifndef TLM_UTILS_SIMPLE_TARGET_SOCKET_H_INCLUDED_
 #define TLM_UTILS_SIMPLE_TARGET_SOCKET_H_INCLUDED_
 
+#ifndef SC_INCLUDE_DYNAMIC_PROCESSES // needed for sc_spawn
+#  define SC_INCLUDE_DYNAMIC_PROCESSES
+#endif
+
 #include <systemc>
 #include <tlm>
 #include "tlm_utils/convenience_socket_bases.h"
@@ -267,8 +271,6 @@ private:
           process_handle_class * ph = m_process_handle.get_handle(&trans);
 
           if (!ph) { // create new dynamic process
-            sc_core::sc_hierarchy_scope scope( m_owner->get_hierarchy_scope() );
-
             ph = new process_handle_class(&trans);
             m_process_handle.put_handle(ph);
 
@@ -546,7 +548,7 @@ private:
   bw_process m_bw_process;
   std::map<transaction_type*, sc_core::sc_event *> m_pending_trans;
   sc_core::sc_event m_end_request;
-  transaction_type* m_current_transaction = nullptr;
+  transaction_type* m_current_transaction;
 };
 
 template< typename MODULE, unsigned int BUSWIDTH = 32
@@ -1101,7 +1103,7 @@ private:
   bw_process m_bw_process;
   std::map<transaction_type*, sc_core::sc_event *> m_pending_trans;
   sc_core::sc_event m_end_request;
-  transaction_type* m_current_transaction = nullptr;
+  transaction_type* m_current_transaction;
 };
 
 template< typename MODULE, unsigned int BUSWIDTH = 32

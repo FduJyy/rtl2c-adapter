@@ -350,7 +350,7 @@ protected:
         m_awlen.tie_off_input(m_bridge.awlen);
         m_awid.tie_off_input(m_bridge.awid);
         m_awlock.tie_off_input(m_bridge.awlock);
-        if constexpr (AWUSER_WIDTH > 0) {
+        if (AWUSER_WIDTH > 0) {
             m_awuser.tie_off_input(m_bridge.awuser);
         }
 
@@ -359,7 +359,7 @@ protected:
         m_wdata.tie_off_input(m_bridge.wdata);
         m_wstrb.tie_off_input(m_bridge.wstrb, all_strb);
         m_wlast.tie_off_input(m_bridge.wlast, true);
-        if constexpr (WUSER_WIDTH > 0) {
+        if (WUSER_WIDTH > 0) {
             m_wuser.tie_off_input(m_bridge.wuser);
         }
 
@@ -367,7 +367,7 @@ protected:
         m_bready.tie_off_input(m_bridge.bready, true);
         m_bresp.tie_off_output(m_bridge.bresp);
         m_bid.tie_off_output(m_bridge.bid);
-        if constexpr (BUSER_WIDTH > 0) {
+        if (BUSER_WIDTH > 0) {
             m_buser.tie_off_output(m_bridge.buser);
         }
 
@@ -383,7 +383,7 @@ protected:
         m_arlen.tie_off_input(m_bridge.arlen);
         m_arid.tie_off_input(m_bridge.arid);
         m_arlock.tie_off_input(m_bridge.arlock);
-        if constexpr (ARUSER_WIDTH > 0) {
+        if (ARUSER_WIDTH > 0) {
             m_aruser.tie_off_input(m_bridge.aruser);
         }
 
@@ -393,7 +393,7 @@ protected:
         m_rresp.tie_off_output(m_bridge.rresp);
         m_rid.tie_off_output(m_bridge.rid);
         m_rlast.tie_off_output(m_bridge.rlast, false);
-        if constexpr (RUSER_WIDTH > 0) {
+        if (RUSER_WIDTH > 0) {
             m_ruser.tie_off_output(m_bridge.ruser);
         }
 
@@ -415,7 +415,7 @@ protected:
             m_checker->awlen.bind(m_awlen.bridge_in_if());
             m_checker->awid.bind(m_awid.bridge_in_if());
             m_checker->awlock.bind(m_awlock.bridge_in_if());
-            if constexpr (AWUSER_WIDTH > 0) {
+            if (AWUSER_WIDTH > 0) {
                 m_checker->awuser.bind(m_awuser.bridge_in_if());
             }
 
@@ -424,7 +424,7 @@ protected:
             m_checker->wdata.bind(m_wdata.bridge_in_if());
             m_checker->wstrb.bind(m_wstrb.bridge_in_if());
             m_checker->wlast.bind(m_wlast.bridge_in_if());
-            if constexpr (WUSER_WIDTH > 0) {
+            if (WUSER_WIDTH > 0) {
                 m_checker->wuser.bind(m_wuser.bridge_in_if());
             }
 
@@ -432,7 +432,7 @@ protected:
             m_checker->bready.bind(m_bready.bridge_in_if());
             m_checker->bresp.bind(m_bresp.bridge_in_if());
             m_checker->bid.bind(m_bid.bridge_in_if());
-            if constexpr (BUSER_WIDTH > 0) {
+            if (BUSER_WIDTH > 0) {
                 m_checker->buser.bind(m_buser.bridge_in_if());
             }
 
@@ -448,7 +448,7 @@ protected:
             m_checker->arlen.bind(m_arlen.bridge_in_if());
             m_checker->arid.bind(m_arid.bridge_in_if());
             m_checker->arlock.bind(m_arlock.bridge_in_if());
-            if constexpr (ARUSER_WIDTH > 0) {
+            if (ARUSER_WIDTH > 0) {
                 m_checker->aruser.bind(m_aruser.bridge_in_if());
             }
 
@@ -458,7 +458,7 @@ protected:
             m_checker->rresp.bind(m_rresp.bridge_in_if());
             m_checker->rid.bind(m_rid.bridge_in_if());
             m_checker->rlast.bind(m_rlast.bridge_in_if());
-            if constexpr (RUSER_WIDTH > 0) {
+            if (RUSER_WIDTH > 0) {
                 m_checker->ruser.bind(m_ruser.bridge_in_if());
             }
         }

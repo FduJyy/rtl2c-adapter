@@ -118,8 +118,6 @@ sc_bind_ef::~sc_bind_ef()
 
 struct sc_bind_info
 {
-    typedef std::vector<sc_bind_ef*> ef_vector;
-
     // constructor
     explicit sc_bind_info( int max_size_, 
 	sc_port_policy policy_=SC_ONE_OR_MORE_BOUND );
@@ -139,8 +137,8 @@ struct sc_bind_info
     bool                       is_leaf;
     bool                       complete;
 
-    ef_vector                  thread_vec;
-    ef_vector                  method_vec;
+    std::vector<sc_bind_ef*>   thread_vec;
+    std::vector<sc_bind_ef*>   method_vec;
 };
 
 
@@ -264,7 +262,6 @@ sc_port_base::sc_port_base(
 sc_port_base::~sc_port_base()
 {
     simcontext()->get_port_registry()->remove( this );
-    free_binding();
     delete m_bind_info;
 }
 
@@ -551,36 +548,26 @@ sc_port_base::complete_binding()
 
     // CLEAN UP: FREE BINDING STORAGE:
 
-    free_binding();
-
-    m_bind_info->complete = true;
-}
-
-void
-sc_port_base::free_binding()
-{
-    if( !m_bind_info )
-        return;
-
-    int size = m_bind_info->method_vec.size();
+    size = m_bind_info->method_vec.size();
     for( int k = 0; k < size; ++ k ) {
         delete m_bind_info->method_vec[k];
     }
-    // clear and release storage
-    sc_bind_info::ef_vector().swap(m_bind_info->method_vec);
+    m_bind_info->method_vec.resize(0);
 
     size = m_bind_info->thread_vec.size();
     for( int k = 0; k < size; ++ k ) {
         delete m_bind_info->thread_vec[k];
     }
-    // clear and release storage
-    sc_bind_info::ef_vector().swap(m_bind_info->thread_vec);
+    m_bind_info->thread_vec.resize(0);
+
+    m_bind_info->complete = true;
 }
 
 void
 sc_port_base::construction_done()
 {
-    sc_hierarchy_scope scope( get_hierarchy_scope() );
+    sc_module* parent = static_cast<sc_module*>( get_parent_object() );
+    sc_object::hierarchy_scope scope( parent );
     before_end_of_elaboration();
 }
 
@@ -591,21 +578,24 @@ sc_port_base::elaboration_done()
     delete m_bind_info;
     m_bind_info = 0;
 
-    sc_hierarchy_scope scope( get_hierarchy_scope() );
+    sc_module* parent = static_cast<sc_module*>( get_parent_object() );
+    sc_object::hierarchy_scope scope( parent );
     end_of_elaboration();
 }
 
 void
 sc_port_base::start_simulation()
 {
-    sc_hierarchy_scope scope( get_hierarchy_scope() );
+    sc_module* parent = static_cast<sc_module*>( get_parent_object() );
+    sc_object::hierarchy_scope scope( parent );
     start_of_simulation();
 }
 
 void
 sc_port_base::simulation_done()
 {
-    sc_hierarchy_scope scope( get_hierarchy_scope() );
+    sc_module* parent = static_cast<sc_module*>( get_parent_object() );
+    sc_object::hierarchy_scope scope( parent );
     end_of_simulation();
 }
 
@@ -641,7 +631,7 @@ sc_port_registry::insert( sc_port_base* port_ )
 #endif
 
     // append the port to the current module's vector of ports
-    sc_module* curr_module = static_cast<sc_module*>( m_simc->hierarchy_curr() );
+    sc_module* curr_module = m_simc->hierarchy_curr();
     if( curr_module == 0 ) {
         port_->report_error( SC_ID_PORT_OUTSIDE_MODULE_ );
         return;

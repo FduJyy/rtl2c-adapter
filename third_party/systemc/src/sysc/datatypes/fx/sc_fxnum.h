@@ -79,47 +79,12 @@ namespace sc_dt
 {
 
 // classes defined in this module
-class sc_fxnum_bitref_r;
-class sc_fxnum_fast_bitref_r;
 class sc_fxnum_bitref;
 class sc_fxnum_fast_bitref;
-class sc_fxnum_subref_r;
-class sc_fxnum_fast_subref_r;
 class sc_fxnum_subref;
 class sc_fxnum_fast_subref;
 class sc_fxnum;
 class sc_fxnum_fast;
-
-
-// ----------------------------------------------------------------------------
-//  CLASS : sc_fxnum_bitref_r
-//
-//  Read-only proxy class for bit-selection in class sc_fxnum
-// ----------------------------------------------------------------------------
-class SC_API sc_fxnum_bitref_r {
-    friend class sc_fxnum;
-    friend class sc_fxnum_fast_bitref;
-
-protected:
-
-    bool get() const;
-    sc_fxnum_bitref_r( sc_fxnum&, int );
-
-public:
-
-    sc_fxnum_bitref_r( const sc_fxnum_bitref_r& );
-
-    operator bool() const;
-
-    // print or dump content
-    void print( ::std::ostream& = ::std::cout ) const;
-    void dump( ::std::ostream& = ::std::cout ) const;
-
-protected:
-
-    sc_fxnum& m_num;
-    int       m_idx;
-};
 
 
 // ----------------------------------------------------------------------------
@@ -128,11 +93,15 @@ protected:
 //  Proxy class for bit-selection in class sc_fxnum, behaves like sc_bit.
 // ----------------------------------------------------------------------------
 
-class SC_API sc_fxnum_bitref : public sc_fxnum_bitref_r
+class SC_API sc_fxnum_bitref
 {
     friend class sc_fxnum;
+    friend class sc_fxnum_fast_bitref;
 
+
+    bool get() const;
     void set( bool );
+
 
     // constructor
 
@@ -166,40 +135,26 @@ public:
 #undef DECL_ASN_OP
 
 
-    void scan( ::std::istream& = ::std::cin );
-
-};
-
-// ----------------------------------------------------------------------------
-//  CLASS : sc_fxnum_fast_bitref_r
-//
-//  Read-only proxy class for bit-selection in class sc_fxnum_fast
-// ----------------------------------------------------------------------------
-
-class SC_API sc_fxnum_fast_bitref_r
-{
-    friend class sc_fxnum_fast;
-    friend class sc_fxnum_bitref;
-
-protected:
-    bool get() const;
-    sc_fxnum_fast_bitref_r( sc_fxnum_fast&, int );
-
-public:
-
-    // copy constructor
-
-    sc_fxnum_fast_bitref_r( const sc_fxnum_fast_bitref_r& );
+    // implicit conversion
 
     operator bool() const;
 
+
+    // print or dump content
+
     void print( ::std::ostream& = ::std::cout ) const;
+    void scan( ::std::istream& = ::std::cin );
     void dump( ::std::ostream& = ::std::cout ) const;
 
-protected:
+private:
 
-    sc_fxnum_fast& m_num;
-    int            m_idx;
+    sc_fxnum& m_num;
+    int       m_idx;
+
+private:
+
+    // disabled
+    sc_fxnum_bitref();
 };
 
 
@@ -209,17 +164,26 @@ protected:
 //  Proxy class for bit-selection in class sc_fxnum_fast, behaves like sc_bit.
 // ----------------------------------------------------------------------------
 
-class SC_API sc_fxnum_fast_bitref : public sc_fxnum_fast_bitref_r
+class SC_API sc_fxnum_fast_bitref
 {
     friend class sc_fxnum_fast;
+    friend class sc_fxnum_bitref;
 
+
+    bool get() const;
     void set( bool );
+
+
+    // constructor
 
     sc_fxnum_fast_bitref( sc_fxnum_fast&, int );
 
 public:
 
+    // copy constructor
+
     sc_fxnum_fast_bitref( const sc_fxnum_fast_bitref& );
+
 
     // assignment operators
 
@@ -241,118 +205,27 @@ public:
 #undef DECL_ASN_OP_T
 #undef DECL_ASN_OP
 
-    void scan( ::std::istream& = ::std::cin );
-};
-
-
-// ----------------------------------------------------------------------------
-//  CLASS : sc_fxnum_subref_r
-//
-//  Read-only proxy class for part-selection in class sc_fxnum,
-//  behaves like sc_bv_base.
-// ----------------------------------------------------------------------------
-
-class SC_API sc_fxnum_subref_r
-{
-    friend class sc_fxnum;
-
-protected:
-
-    bool get() const;
-
-    sc_fxnum_subref_r( sc_fxnum&, int, int );
-
-public:
-
-    // copy constructor
-
-    sc_fxnum_subref_r( const sc_fxnum_subref_r& );
-
-
-    // destructor
-
-    ~sc_fxnum_subref_r();
-
-    // relational operators
-
-#define DECL_REL_OP_T(op,tp)                                                  \
-    friend bool operator op ( const sc_fxnum_subref_r&, tp );                 \
-    friend bool operator op ( tp, const sc_fxnum_subref_r& );
-
-#define DECL_REL_OP(op)                                                       \
-    friend bool operator op ( const sc_fxnum_subref_r&,                       \
-                  const sc_fxnum_subref_r& );                       \
-    friend bool operator op ( const sc_fxnum_subref_r&,                       \
-                  const sc_fxnum_fast_subref_r& );                \
-    DECL_REL_OP_T(op,const sc_bv_base&)                                       \
-    DECL_REL_OP_T(op,const sc_lv_base&)                                       \
-    DECL_REL_OP_T(op,const char*)                                             \
-    DECL_REL_OP_T(op,const bool*)                                             \
-    DECL_REL_OP_T(op,const sc_signed&)                                        \
-    DECL_REL_OP_T(op,const sc_unsigned&)                                      \
-    DECL_REL_OP_T(op,int)                                                     \
-    DECL_REL_OP_T(op,unsigned int)                                            \
-    DECL_REL_OP_T(op,long)                                                    \
-    DECL_REL_OP_T(op,unsigned long)
-
-    DECL_REL_OP(==)
-    DECL_REL_OP(!=)
-
-#undef DECL_REL_OP_T
-#undef DECL_REL_OP
-
-
-    // reduce functions
-
-    bool and_reduce() const;
-    bool nand_reduce() const;
-    bool or_reduce() const;
-    bool nor_reduce() const;
-    bool xor_reduce() const;
-    bool xnor_reduce() const;
-
-
-    // query parameter
-
-    int length() const;
-
-
-    // explicit conversions
-
-    int           to_int() const;
-    unsigned int  to_uint() const;
-    long          to_long() const;
-    unsigned long to_ulong() const;
-    int64         to_int64() const;
-    uint64        to_uint64() const;
-
-#ifdef SC_DT_DEPRECATED
-    int           to_signed() const;
-    unsigned int  to_unsigned() const;
-#endif
-
-    std::string to_string() const;
-    std::string to_string( sc_numrep ) const;
-    std::string to_string( sc_numrep, bool ) const;
-
 
     // implicit conversion
 
-    operator sc_bv_base() const;
+    operator bool() const;
 
 
     // print or dump content
 
     void print( ::std::ostream& = ::std::cout ) const;
+    void scan( ::std::istream& = ::std::cin );
     void dump( ::std::ostream& = ::std::cout ) const;
 
-protected:
+private:
 
-    sc_fxnum& m_num;
-    int       m_from;
-    int       m_to;
+    sc_fxnum_fast& m_num;
+    int            m_idx;
 
-    sc_bv_base& m_bv;
+private:
+
+    // disabled
+    sc_fxnum_fast_bitref();
 };
 
 
@@ -363,12 +236,14 @@ protected:
 //  behaves like sc_bv_base.
 // ----------------------------------------------------------------------------
 
-class SC_API sc_fxnum_subref : public sc_fxnum_subref_r
+class SC_API sc_fxnum_subref
 {
     friend class sc_fxnum;
     friend class sc_fxnum_fast_subref;
 
+    bool get() const;
     bool set();
+
 
     // constructor
 
@@ -379,6 +254,12 @@ public:
     // copy constructor
 
     sc_fxnum_subref( const sc_fxnum_subref& );
+
+
+    // destructor
+
+    ~sc_fxnum_subref();
+
 
     // assignment operators
 
@@ -421,49 +302,18 @@ public:
 #undef DECL_ASN_OP_T_A
 #undef DECL_ASN_OP_A
 
-    void scan( ::std::istream& = ::std::cin );
-
-};
-
-
-// ----------------------------------------------------------------------------
-//  CLASS : sc_fxnum_fast_subref_r
-//
-//  Read-only proxy class for part-selection in class sc_fxnum_fast,
-//  behaves like sc_bv_base.
-// ----------------------------------------------------------------------------
-
-class SC_API sc_fxnum_fast_subref_r
-{
-    friend class sc_fxnum_fast;
-
-protected:
-
-    bool get() const;
-
-    sc_fxnum_fast_subref_r( sc_fxnum_fast&, int, int );
-
-public:
-
-    // copy constructor
-
-    sc_fxnum_fast_subref_r( const sc_fxnum_fast_subref_r& );
-
-    // destructor
-
-    ~sc_fxnum_fast_subref_r();
 
     // relational operators
 
 #define DECL_REL_OP_T(op,tp)                                                  \
-    friend bool operator op ( const sc_fxnum_fast_subref_r&, tp );            \
-    friend bool operator op ( tp, const sc_fxnum_fast_subref_r& );
+    friend bool operator op ( const sc_fxnum_subref&, tp );                   \
+    friend bool operator op ( tp, const sc_fxnum_subref& );
 
 #define DECL_REL_OP(op)                                                       \
-    friend bool operator op ( const sc_fxnum_fast_subref_r&,                  \
-                  const sc_fxnum_fast_subref_r& );                \
-    friend bool operator op ( const sc_fxnum_fast_subref_r&,                  \
-                  const sc_fxnum_subref_r& );                     \
+    friend bool operator op ( const sc_fxnum_subref&,                         \
+			      const sc_fxnum_subref& );                       \
+    friend bool operator op ( const sc_fxnum_subref&,                         \
+			      const sc_fxnum_fast_subref& );                  \
     DECL_REL_OP_T(op,const sc_bv_base&)                                       \
     DECL_REL_OP_T(op,const sc_lv_base&)                                       \
     DECL_REL_OP_T(op,const char*)                                             \
@@ -511,9 +361,9 @@ public:
     unsigned int  to_unsigned() const;
 #endif
 
-    std::string to_string() const;
-    std::string to_string( sc_numrep ) const;
-    std::string to_string( sc_numrep, bool ) const;
+    const std::string to_string() const;
+    const std::string to_string( sc_numrep ) const;
+    const std::string to_string( sc_numrep, bool ) const;
 
 
     // implicit conversion
@@ -524,17 +374,22 @@ public:
     // print or dump content
 
     void print( ::std::ostream& = ::std::cout ) const;
+    void scan( ::std::istream& = ::std::cin );
     void dump( ::std::ostream& = ::std::cout ) const;
 
-protected:
+private:
 
-    sc_fxnum_fast& m_num;
-    int            m_from;
-    int            m_to;
+    sc_fxnum& m_num;
+    int       m_from;
+    int       m_to;
 
     sc_bv_base& m_bv;
-};
 
+private:
+
+    // disabled
+    sc_fxnum_subref();
+};
 
 
 // ----------------------------------------------------------------------------
@@ -544,12 +399,14 @@ protected:
 //  behaves like sc_bv_base.
 // ----------------------------------------------------------------------------
 
-class SC_API sc_fxnum_fast_subref : public sc_fxnum_fast_subref_r
+class SC_API sc_fxnum_fast_subref
 {
     friend class sc_fxnum_fast;
     friend class sc_fxnum_subref;
 
+    bool get() const;
     bool set();
+
 
     // constructor
 
@@ -560,6 +417,11 @@ public:
     // copy constructor
 
     sc_fxnum_fast_subref( const sc_fxnum_fast_subref& );
+
+
+    // destructor
+
+    ~sc_fxnum_fast_subref();
 
 
     // assignment operators
@@ -603,7 +465,93 @@ public:
 #undef DECL_ASN_OP_T_A
 #undef DECL_ASN_OP_A
 
+
+    // relational operators
+
+#define DECL_REL_OP_T(op,tp)                                                  \
+    friend bool operator op ( const sc_fxnum_fast_subref&, tp );              \
+    friend bool operator op ( tp, const sc_fxnum_fast_subref& );
+
+#define DECL_REL_OP(op)                                                       \
+    friend bool operator op ( const sc_fxnum_fast_subref&,                    \
+			      const sc_fxnum_fast_subref& );                  \
+    friend bool operator op ( const sc_fxnum_fast_subref&,                    \
+			      const sc_fxnum_subref& );                       \
+    DECL_REL_OP_T(op,const sc_bv_base&)                                       \
+    DECL_REL_OP_T(op,const sc_lv_base&)                                       \
+    DECL_REL_OP_T(op,const char*)                                             \
+    DECL_REL_OP_T(op,const bool*)                                             \
+    DECL_REL_OP_T(op,const sc_signed&)                                        \
+    DECL_REL_OP_T(op,const sc_unsigned&)                                      \
+    DECL_REL_OP_T(op,int)                                                     \
+    DECL_REL_OP_T(op,unsigned int)                                            \
+    DECL_REL_OP_T(op,long)                                                    \
+    DECL_REL_OP_T(op,unsigned long)
+
+    DECL_REL_OP(==)
+    DECL_REL_OP(!=)
+
+#undef DECL_REL_OP_T
+#undef DECL_REL_OP
+
+
+    // reduce functions
+
+    bool and_reduce() const;
+    bool nand_reduce() const;
+    bool or_reduce() const;
+    bool nor_reduce() const;
+    bool xor_reduce() const;
+    bool xnor_reduce() const;
+
+
+    // query parameter
+
+    int length() const;
+
+
+    // explicit conversions
+
+    int           to_int() const;
+    unsigned int  to_uint() const;
+    long          to_long() const;
+    unsigned long to_ulong() const;
+    int64         to_int64() const;
+    uint64        to_uint64() const;
+
+#ifdef SC_DT_DEPRECATED
+    int           to_signed() const;
+    unsigned int  to_unsigned() const;
+#endif
+
+    const std::string to_string() const;
+    const std::string to_string( sc_numrep ) const;
+    const std::string to_string( sc_numrep, bool ) const;
+
+
+    // implicit conversion
+
+    operator sc_bv_base() const;
+
+
+    // print or dump content
+
+    void print( ::std::ostream& = ::std::cout ) const;
     void scan( ::std::istream& = ::std::cin );
+    void dump( ::std::ostream& = ::std::cout ) const;
+
+private:
+
+    sc_fxnum_fast& m_num;
+    int            m_from;
+    int            m_to;
+
+    sc_bv_base& m_bv;
+
+private:
+
+    // disabled
+    sc_fxnum_fast_subref();
 };
 
 
@@ -618,9 +566,7 @@ class SC_API sc_fxnum
     friend class sc_fxval;
 
     friend class sc_fxnum_bitref;
-    friend class sc_fxnum_bitref_r;
     friend class sc_fxnum_subref;
-    friend class sc_fxnum_subref_r;
     friend class sc_fxnum_fast_bitref;
     friend class sc_fxnum_fast_subref;
 
@@ -660,12 +606,14 @@ protected:
     DECL_CTOR_T(const sc_fxval_fast&)
     DECL_CTOR_T(const sc_fxnum&)
     DECL_CTOR_T(const sc_fxnum_fast&)
+#ifndef SC_FX_EXCLUDE_OTHER
     DECL_CTOR_T(int64)
     DECL_CTOR_T(uint64)
     DECL_CTOR_T(const sc_int_base&)
     DECL_CTOR_T(const sc_uint_base&)
     DECL_CTOR_T(const sc_signed&)
     DECL_CTOR_T(const sc_unsigned&)
+#endif
 
 #undef DECL_CTOR_T
 
@@ -679,8 +627,8 @@ public:
 
     // unary operators
 
-    sc_fxval operator - () const;
-    sc_fxval operator + () const;
+    const sc_fxval operator - () const;
+    const sc_fxval operator + () const;
 
 
     // unary functions
@@ -692,9 +640,10 @@ public:
     // binary operators
 
 #define DECL_BIN_OP_T(op,tp)                                                  \
-    friend sc_fxval operator op ( const sc_fxnum&, tp );                      \
-    friend sc_fxval operator op ( tp, const sc_fxnum& );
+    friend const sc_fxval operator op ( const sc_fxnum&, tp );                \
+    friend const sc_fxval operator op ( tp, const sc_fxnum& );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_BIN_OP_OTHER(op)                                                 \
     DECL_BIN_OP_T(op,int64)                                                   \
     DECL_BIN_OP_T(op,uint64)                                                  \
@@ -702,9 +651,12 @@ public:
     DECL_BIN_OP_T(op,const sc_uint_base&)                                     \
     DECL_BIN_OP_T(op,const sc_signed&)                                        \
     DECL_BIN_OP_T(op,const sc_unsigned&)
+#else
+#define DECL_BIN_OP_OTHER(op)
+#endif
 
 #define DECL_BIN_OP(op,dummy)                                                 \
-    friend sc_fxval operator op ( const sc_fxnum&, const sc_fxnum& );         \
+    friend const sc_fxval operator op ( const sc_fxnum&, const sc_fxnum& );   \
     DECL_BIN_OP_T(op,int)                                                     \
     DECL_BIN_OP_T(op,unsigned int)                                            \
     DECL_BIN_OP_T(op,long)                                                    \
@@ -722,7 +674,7 @@ public:
     DECL_BIN_OP(-,sub)
 // don't use macros
 //    DECL_BIN_OP(/,div)
-    friend sc_fxval operator / ( const sc_fxnum&, const sc_fxnum& );
+    friend const sc_fxval operator / ( const sc_fxnum&, const sc_fxnum& );
     DECL_BIN_OP_T(/,int)
     DECL_BIN_OP_T(/,unsigned int)
     DECL_BIN_OP_T(/,long)
@@ -734,19 +686,21 @@ public:
     DECL_BIN_OP_T(/,const sc_fxval_fast&)
     DECL_BIN_OP_T(/,const sc_fxnum_fast&)
 //    DECL_BIN_OP_OTHER(op)
+#ifndef SC_FX_EXCLUDE_OTHER
     DECL_BIN_OP_T(/,int64)
     DECL_BIN_OP_T(/,uint64)
     DECL_BIN_OP_T(/,const sc_int_base&)
     DECL_BIN_OP_T(/,const sc_uint_base&)
     DECL_BIN_OP_T(/,const sc_signed&)
     DECL_BIN_OP_T(/,const sc_unsigned&)
+#endif
 
 #undef DECL_BIN_OP_T
 #undef DECL_BIN_OP_OTHER
 #undef DECL_BIN_OP
 
-    friend sc_fxval operator << ( const sc_fxnum&, int );
-    friend sc_fxval operator >> ( const sc_fxnum&, int );
+    friend const sc_fxval operator << ( const sc_fxnum&, int );
+    friend const sc_fxval operator >> ( const sc_fxnum&, int );
 
 
     // binary functions
@@ -757,6 +711,7 @@ public:
     friend void fnc ( sc_fxnum&, const sc_fxnum&, tp );                       \
     friend void fnc ( sc_fxnum&, tp, const sc_fxnum& );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_BIN_FNC_OTHER(fnc)                                               \
     DECL_BIN_FNC_T(fnc,int64)                                                 \
     DECL_BIN_FNC_T(fnc,uint64)                                                \
@@ -764,6 +719,9 @@ public:
     DECL_BIN_FNC_T(fnc,const sc_uint_base&)                                   \
     DECL_BIN_FNC_T(fnc,const sc_signed&)                                      \
     DECL_BIN_FNC_T(fnc,const sc_unsigned&)
+#else
+#define DECL_BIN_FNC_OTHER(fnc)
+#endif
 
 #define DECL_BIN_FNC(fnc)                                                     \
     friend void fnc ( sc_fxval&, const sc_fxnum&, const sc_fxnum& );          \
@@ -801,6 +759,7 @@ public:
     friend bool operator op ( const sc_fxnum&, tp );                          \
     friend bool operator op ( tp, const sc_fxnum& );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_REL_OP_OTHER(op)                                                 \
     DECL_REL_OP_T(op,int64)                                                   \
     DECL_REL_OP_T(op,uint64)                                                  \
@@ -808,6 +767,9 @@ public:
     DECL_REL_OP_T(op,const sc_uint_base&)                                     \
     DECL_REL_OP_T(op,const sc_signed&)                                        \
     DECL_REL_OP_T(op,const sc_unsigned&)
+#else
+#define DECL_REL_OP_OTHER(op)
+#endif
 
 #define DECL_REL_OP(op)                                                       \
     friend bool operator op ( const sc_fxnum&, const sc_fxnum& );             \
@@ -840,6 +802,7 @@ public:
 #define DECL_ASN_OP_T(op,tp)                                                  \
     sc_fxnum& operator op( tp );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_ASN_OP_OTHER(op)                                                 \
     DECL_ASN_OP_T(op,int64)                                                   \
     DECL_ASN_OP_T(op,uint64)                                                  \
@@ -847,6 +810,9 @@ public:
     DECL_ASN_OP_T(op,const sc_uint_base&)                                     \
     DECL_ASN_OP_T(op,const sc_signed&)                                        \
     DECL_ASN_OP_T(op,const sc_unsigned&)
+#else
+#define DECL_ASN_OP_OTHER(op)
+#endif
 
 #define DECL_ASN_OP(op)                                                       \
     DECL_ASN_OP_T(op,int)                                                     \
@@ -879,8 +845,8 @@ public:
 
     // auto-increment and auto-decrement
 
-    sc_fxval operator ++ ( int );
-    sc_fxval operator -- ( int );
+    const sc_fxval operator ++ ( int );
+    const sc_fxval operator -- ( int );
 
     sc_fxnum& operator ++ ();
     sc_fxnum& operator -- ();
@@ -888,26 +854,26 @@ public:
 
     // bit selection
 
-    sc_fxnum_bitref_r     operator [] ( int ) const;
+    const sc_fxnum_bitref operator [] ( int ) const;
     sc_fxnum_bitref       operator [] ( int );
 
-    sc_fxnum_bitref_r     bit( int ) const;
+    const sc_fxnum_bitref bit( int ) const;
     sc_fxnum_bitref       bit( int );
 
 
     // part selection
 
-    sc_fxnum_subref_r     operator () ( int, int ) const;
+    const sc_fxnum_subref operator () ( int, int ) const;
     sc_fxnum_subref       operator () ( int, int );
 
-    sc_fxnum_subref_r     range( int, int ) const;
+    const sc_fxnum_subref range( int, int ) const;
     sc_fxnum_subref       range( int, int );
 
 
-    sc_fxnum_subref_r     operator () () const;
+    const sc_fxnum_subref operator () () const;
     sc_fxnum_subref       operator () ();
 
-    sc_fxnum_subref_r     range() const;
+    const sc_fxnum_subref range() const;
     sc_fxnum_subref       range();
 
 
@@ -932,17 +898,17 @@ public:
 
     // explicit conversion to character string
 
-    std::string to_string() const;
-    std::string to_string( sc_numrep ) const;
-    std::string to_string( sc_numrep, bool ) const;
-    std::string to_string( sc_fmt ) const;
-    std::string to_string( sc_numrep, sc_fmt ) const;
-    std::string to_string( sc_numrep, bool, sc_fmt ) const;
+    const std::string to_string() const;
+    const std::string to_string( sc_numrep ) const;
+    const std::string to_string( sc_numrep, bool ) const;
+    const std::string to_string( sc_fmt ) const;
+    const std::string to_string( sc_numrep, sc_fmt ) const;
+    const std::string to_string( sc_numrep, bool, sc_fmt ) const;
 
-    std::string to_dec() const;
-    std::string to_bin() const;
-    std::string to_oct() const;
-    std::string to_hex() const;
+    const std::string to_dec() const;
+    const std::string to_bin() const;
+    const std::string to_oct() const;
+    const std::string to_hex() const;
 
 
     // query value
@@ -956,7 +922,7 @@ public:
     bool quantization_flag() const;
     bool overflow_flag() const;
 
-    sc_fxval value() const;
+    const sc_fxval value() const;
 
 
     // query parameters
@@ -1029,9 +995,7 @@ class SC_API sc_fxnum_fast
     friend class sc_fxnum_bitref;
     friend class sc_fxnum_subref;
     friend class sc_fxnum_fast_bitref;
-    friend class sc_fxnum_fast_bitref_r;
     friend class sc_fxnum_fast_subref;
-    friend class sc_fxnum_fast_subref_r;
 
     friend class sc_core::vcd_sc_fxnum_fast_trace;
     friend class sc_core::wif_sc_fxnum_fast_trace;
@@ -1069,12 +1033,14 @@ protected:
     DECL_CTOR_T(const sc_fxval_fast&)
     DECL_CTOR_T(const sc_fxnum&)
     DECL_CTOR_T(const sc_fxnum_fast&)
+#ifndef SC_FX_EXCLUDE_OTHER
     DECL_CTOR_T(int64)
     DECL_CTOR_T(uint64)
     DECL_CTOR_T(const sc_int_base&)
     DECL_CTOR_T(const sc_uint_base&)
     DECL_CTOR_T(const sc_signed&)
     DECL_CTOR_T(const sc_unsigned&)
+#endif
 
 #undef DECL_CTOR_T
 
@@ -1088,8 +1054,8 @@ public:
 
     // unary operators
 
-    sc_fxval_fast operator - () const;
-    sc_fxval_fast operator + () const;
+    const sc_fxval_fast operator - () const;
+    const sc_fxval_fast operator + () const;
 
 
     // unary functions
@@ -1101,9 +1067,10 @@ public:
     // binary operators
 
 #define DECL_BIN_OP_T(op,tp)                                                  \
-    friend sc_fxval_fast operator op ( const sc_fxnum_fast&, tp );            \
-    friend sc_fxval_fast operator op ( tp, const sc_fxnum_fast& );
+    friend const sc_fxval_fast operator op ( const sc_fxnum_fast&, tp );      \
+    friend const sc_fxval_fast operator op ( tp, const sc_fxnum_fast& );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_BIN_OP_OTHER(op)                                                 \
     DECL_BIN_OP_T(op,int64)                                                   \
     DECL_BIN_OP_T(op,uint64)                                                  \
@@ -1111,9 +1078,12 @@ public:
     DECL_BIN_OP_T(op,const sc_uint_base&)                                     \
     DECL_BIN_OP_T(op,const sc_signed&)                                        \
     DECL_BIN_OP_T(op,const sc_unsigned&)
+#else
+#define DECL_BIN_OP_OTHER(op)
+#endif
 
 #define DECL_BIN_OP(op,dummy)                                                 \
-    friend sc_fxval_fast operator op ( const sc_fxnum_fast&,                  \
+    friend const sc_fxval_fast operator op ( const sc_fxnum_fast&,            \
 					     const sc_fxnum_fast& );          \
     DECL_BIN_OP_T(op,int)                                                     \
     DECL_BIN_OP_T(op,unsigned int)                                            \
@@ -1129,7 +1099,7 @@ public:
     DECL_BIN_OP(+,add)
     DECL_BIN_OP(-,sub)
 //    DECL_BIN_OP(/,div)
-    friend sc_fxval_fast operator / ( const sc_fxnum_fast&,
+    friend const sc_fxval_fast operator / ( const sc_fxnum_fast&,
 					     const sc_fxnum_fast& );
     DECL_BIN_OP_T(/,int)
     DECL_BIN_OP_T(/,unsigned int)
@@ -1140,19 +1110,21 @@ public:
     DECL_BIN_OP_T(/,const char*)
     DECL_BIN_OP_T(/,const sc_fxval_fast&)
 //    DECL_BIN_OP_OTHER(op)
+#ifndef SC_FX_EXCLUDE_OTHER
     DECL_BIN_OP_T(/,int64)                                                   \
     DECL_BIN_OP_T(/,uint64)                                                  \
     DECL_BIN_OP_T(/,const sc_int_base&)                                      \
     DECL_BIN_OP_T(/,const sc_uint_base&)                                     \
     DECL_BIN_OP_T(/,const sc_signed&)                                        \
     DECL_BIN_OP_T(/,const sc_unsigned&)
+#endif
 
 #undef DECL_BIN_OP_T
 #undef DECL_BIN_OP_OTHER
 #undef DECL_BIN_OP
 
-    friend sc_fxval_fast operator << ( const sc_fxnum_fast&, int );
-    friend sc_fxval_fast operator >> ( const sc_fxnum_fast&, int );
+    friend const sc_fxval_fast operator << ( const sc_fxnum_fast&, int );
+    friend const sc_fxval_fast operator >> ( const sc_fxnum_fast&, int );
 
 
     // binary functions
@@ -1163,6 +1135,7 @@ public:
     friend void fnc ( sc_fxnum_fast&, const sc_fxnum_fast&, tp );             \
     friend void fnc ( sc_fxnum_fast&, tp, const sc_fxnum_fast& );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_BIN_FNC_OTHER(fnc)                                               \
     DECL_BIN_FNC_T(fnc,int64)                                                 \
     DECL_BIN_FNC_T(fnc,uint64)                                                \
@@ -1170,6 +1143,9 @@ public:
     DECL_BIN_FNC_T(fnc,const sc_uint_base&)                                   \
     DECL_BIN_FNC_T(fnc,const sc_signed&)                                      \
     DECL_BIN_FNC_T(fnc,const sc_unsigned&)
+#else
+#define DECL_BIN_FNC_OTHER(fnc)
+#endif
 
 #define DECL_BIN_FNC(fnc)                                                     \
     friend void fnc ( sc_fxval_fast&, const sc_fxnum_fast&,                   \
@@ -1209,6 +1185,7 @@ public:
     friend bool operator op ( const sc_fxnum_fast&, tp );                     \
     friend bool operator op ( tp, const sc_fxnum_fast& );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_REL_OP_OTHER(op)                                                 \
     DECL_REL_OP_T(op,int64)                                                   \
     DECL_REL_OP_T(op,uint64)                                                  \
@@ -1216,6 +1193,9 @@ public:
     DECL_REL_OP_T(op,const sc_uint_base&)                                     \
     DECL_REL_OP_T(op,const sc_signed&)                                        \
     DECL_REL_OP_T(op,const sc_unsigned&)
+#else
+#define DECL_REL_OP_OTHER(op)
+#endif
 
 #define DECL_REL_OP(op)                                                       \
     friend bool operator op ( const sc_fxnum_fast&, const sc_fxnum_fast& );   \
@@ -1246,6 +1226,7 @@ public:
 #define DECL_ASN_OP_T(op,tp)                                                  \
     sc_fxnum_fast& operator op( tp );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_ASN_OP_OTHER(op)                                                 \
     DECL_ASN_OP_T(op,int64)                                                   \
     DECL_ASN_OP_T(op,uint64)                                                  \
@@ -1253,6 +1234,9 @@ public:
     DECL_ASN_OP_T(op,const sc_uint_base&)                                     \
     DECL_ASN_OP_T(op,const sc_signed&)                                        \
     DECL_ASN_OP_T(op,const sc_unsigned&)
+#else
+#define DECL_ASN_OP_OTHER(op)
+#endif
 
 #define DECL_ASN_OP(op)                                                       \
     DECL_ASN_OP_T(op,int)                                                     \
@@ -1285,8 +1269,8 @@ public:
 
     // auto-increment and auto-decrement
 
-    sc_fxval_fast operator ++ ( int );
-    sc_fxval_fast operator -- ( int );
+    const sc_fxval_fast operator ++ ( int );
+    const sc_fxval_fast operator -- ( int );
 
     sc_fxnum_fast& operator ++ ();
     sc_fxnum_fast& operator -- ();
@@ -1294,26 +1278,26 @@ public:
 
     // bit selection
 
-    sc_fxnum_fast_bitref_r operator [] ( int ) const;
-    sc_fxnum_fast_bitref   operator [] ( int );
+    const sc_fxnum_fast_bitref operator [] ( int ) const;
+    sc_fxnum_fast_bitref       operator [] ( int );
 
-    sc_fxnum_fast_bitref_r bit( int ) const;
-    sc_fxnum_fast_bitref   bit( int );
+    const sc_fxnum_fast_bitref bit( int ) const;
+    sc_fxnum_fast_bitref       bit( int );
 
 
     // part selection
 
-    sc_fxnum_fast_subref_r     operator () ( int, int ) const;
+    const sc_fxnum_fast_subref operator () ( int, int ) const;
     sc_fxnum_fast_subref       operator () ( int, int );
 
-    sc_fxnum_fast_subref_r     range( int, int ) const;
+    const sc_fxnum_fast_subref range( int, int ) const;
     sc_fxnum_fast_subref       range( int, int );
 
 
-    sc_fxnum_fast_subref_r     operator () () const;
+    const sc_fxnum_fast_subref operator () () const;
     sc_fxnum_fast_subref       operator () ();
 
-    sc_fxnum_fast_subref_r     range() const;
+    const sc_fxnum_fast_subref range() const;
     sc_fxnum_fast_subref       range();
 
 
@@ -1338,17 +1322,17 @@ public:
 
     // explicit conversion to character string
 
-    std::string to_string() const;
-    std::string to_string( sc_numrep ) const;
-    std::string to_string( sc_numrep, bool ) const;
-    std::string to_string( sc_fmt ) const;
-    std::string to_string( sc_numrep, sc_fmt ) const;
-    std::string to_string( sc_numrep, bool, sc_fmt ) const;
+    const std::string to_string() const;
+    const std::string to_string( sc_numrep ) const;
+    const std::string to_string( sc_numrep, bool ) const;
+    const std::string to_string( sc_fmt ) const;
+    const std::string to_string( sc_numrep, sc_fmt ) const;
+    const std::string to_string( sc_numrep, bool, sc_fmt ) const;
 
-    std::string to_dec() const;
-    std::string to_bin() const;
-    std::string to_oct() const;
-    std::string to_hex() const;
+    const std::string to_dec() const;
+    const std::string to_bin() const;
+    const std::string to_oct() const;
+    const std::string to_hex() const;
 
 
     // query value
@@ -1362,7 +1346,7 @@ public:
     bool quantization_flag() const;
     bool overflow_flag() const;
 
-    sc_fxval_fast value() const;
+    const sc_fxval_fast value() const;
 
 
     // query parameters
@@ -1425,51 +1409,16 @@ private:
 // IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
 
 // ----------------------------------------------------------------------------
-//  CLASS : sc_fxnum_bitref_r
-// ----------------------------------------------------------------------------
-
-inline
-sc_fxnum_bitref_r::sc_fxnum_bitref_r(sc_fxnum& num_, int idx_ )
-    : m_num(num_) , m_idx(idx_)
-{ }
-
-inline
-sc_fxnum_bitref_r::sc_fxnum_bitref_r( const sc_fxnum_bitref_r& a )
-    : m_num( a.m_num ), m_idx ( a.m_idx )
-{}
-
-
-// implicit conversion
-
-inline
-sc_fxnum_bitref_r::operator bool() const
-{
-    SC_FXNUM_OBSERVER_READ_( m_num )
-    return get();
-}
-
-
-inline
-::std::ostream&
-operator << ( ::std::ostream& os, const sc_fxnum_bitref_r& a )
-{
-    a.print( os );
-    return os;
-}
-
-
-// ----------------------------------------------------------------------------
 //  CLASS : sc_fxnum_bitref
 //
 //  Proxy class for bit-selection in class sc_fxnum, behaves like sc_bit.
 // ----------------------------------------------------------------------------
 
-
 // constructor
 
 inline
 sc_fxnum_bitref::sc_fxnum_bitref( sc_fxnum& num_, int idx_ )
-    : sc_fxnum_bitref_r ( num_ , idx_ )
+    : m_num( num_ ), m_idx( idx_ )
 {}
 
 
@@ -1477,7 +1426,7 @@ sc_fxnum_bitref::sc_fxnum_bitref( sc_fxnum& num_, int idx_ )
 
 inline
 sc_fxnum_bitref::sc_fxnum_bitref( const sc_fxnum_bitref& a )
-    : sc_fxnum_bitref_r( a )
+    : m_num( a.m_num ), m_idx( a.m_idx )
 {}
 
 
@@ -1654,43 +1603,30 @@ sc_fxnum_bitref::operator ^= ( bool b )
 }
 
 
+// implicit conversion
+
+inline
+sc_fxnum_bitref::operator bool() const
+{
+    SC_FXNUM_OBSERVER_READ_( m_num )
+    return get();
+}
+
+
+inline
+::std::ostream&
+operator << ( ::std::ostream& os, const sc_fxnum_bitref& a )
+{
+    a.print( os );
+    return os;
+}
+
 inline
 ::std::istream&
 operator >> ( ::std::istream& is, sc_fxnum_bitref& a )
 {
     a.scan( is );
     return is;
-}
-
-
-
-// ----------------------------------------------------------------------------
-//  CLASS : sc_fxnum_fast_bitref_r
-// ----------------------------------------------------------------------------
-
-inline
-sc_fxnum_fast_bitref_r::sc_fxnum_fast_bitref_r( sc_fxnum_fast& num_, int idx_ )
-    : m_num( num_ ), m_idx( idx_ )
-{}
-
-inline
-sc_fxnum_fast_bitref_r::sc_fxnum_fast_bitref_r( const sc_fxnum_fast_bitref_r& a )
-    : m_num( a.m_num ), m_idx( a.m_idx )
-{}
-
-inline
-sc_fxnum_fast_bitref_r::operator bool() const
-{
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
-    return get();
-}
-
-inline
-::std::ostream&
-operator << ( ::std::ostream& os, const sc_fxnum_fast_bitref_r& a )
-{
-    a.print( os );
-    return os;
 }
 
 
@@ -1704,7 +1640,7 @@ operator << ( ::std::ostream& os, const sc_fxnum_fast_bitref_r& a )
 
 inline
 sc_fxnum_fast_bitref::sc_fxnum_fast_bitref( sc_fxnum_fast& num_, int idx_ )
-    : sc_fxnum_fast_bitref_r( num_ , idx_ )
+    : m_num( num_ ), m_idx( idx_ )
 {}
 
 
@@ -1712,7 +1648,7 @@ sc_fxnum_fast_bitref::sc_fxnum_fast_bitref( sc_fxnum_fast& num_, int idx_ )
 
 inline
 sc_fxnum_fast_bitref::sc_fxnum_fast_bitref( const sc_fxnum_fast_bitref& a )
-    : sc_fxnum_fast_bitref_r( a )
+    : m_num( a.m_num ), m_idx( a.m_idx )
 {}
 
 
@@ -1889,229 +1825,30 @@ sc_fxnum_fast_bitref::operator ^= ( bool b )
 }
 
 
+// implicit conversion
+
+inline
+sc_fxnum_fast_bitref::operator bool() const
+{
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    return get();
+}
+
+
+inline
+::std::ostream&
+operator << ( ::std::ostream& os, const sc_fxnum_fast_bitref& a )
+{
+    a.print( os );
+    return os;
+}
+
 inline
 ::std::istream&
 operator >> ( ::std::istream& is, sc_fxnum_fast_bitref& a )
 {
     a.scan( is );
     return is;
-}
-
-
-// ----------------------------------------------------------------------------
-//  CLASS : sc_fxnum_subref_r
-// ----------------------------------------------------------------------------
-
-inline
-sc_fxnum_subref_r::sc_fxnum_subref_r( sc_fxnum& num_, int from_, int to_ )
-    : m_num( num_ ), m_from( from_ ), m_to( to_ ),
-      m_bv( *new sc_bv_base( sc_max( m_from, m_to ) -
-                 sc_min( m_from, m_to ) + 1 ) )
-{}
-
-
-inline
-sc_fxnum_subref_r::sc_fxnum_subref_r( const sc_fxnum_subref_r& a )
-    : m_num( a.m_num ), m_from( a.m_from ), m_to( a.m_to ),
-      m_bv( *new sc_bv_base( a.m_bv ) )
-{}
-
-inline
-sc_fxnum_subref_r::~sc_fxnum_subref_r()
-{
-    delete &m_bv;
-}
-
-// relational operators
-
-#define DEFN_REL_OP_T(op,tp)                                                  \
-inline                                                                        \
-bool                                                                          \
-operator op ( const sc_fxnum_subref_r& a, tp b )                                \
-{                                                                             \
-    return ( static_cast<sc_bv_base>( a ) op b );                             \
-}                                                                             \
-                                                                              \
-inline                                                                        \
-bool                                                                          \
-operator op ( tp a, const sc_fxnum_subref_r& b )                                \
-{                                                                             \
-    return ( static_cast<sc_bv_base>( b ) op a );                             \
-}
-
-#define DEFN_REL_OP(op)                                                       \
-inline                                                                        \
-bool                                                                          \
-operator op ( const sc_fxnum_subref_r& a, const sc_fxnum_subref_r& b )        \
-{                                                                             \
-    return ( static_cast<sc_bv_base>( a ) op static_cast<sc_bv_base>( b ) );  \
-}                                                                             \
-                                                                              \
-inline                                                                        \
-bool                                                                          \
-operator op ( const sc_fxnum_subref_r& a, const sc_fxnum_fast_subref_r& b )   \
-{                                                                             \
-    return ( static_cast<sc_bv_base>( a ) op static_cast<sc_bv_base>( b ) );  \
-}                                                                             \
-                                                                              \
-DEFN_REL_OP_T(op,const sc_bv_base&)                                           \
-DEFN_REL_OP_T(op,const sc_lv_base&)                                           \
-DEFN_REL_OP_T(op,const char*)                                                 \
-DEFN_REL_OP_T(op,const bool*)                                                 \
-DEFN_REL_OP_T(op,const sc_signed&)                                            \
-DEFN_REL_OP_T(op,const sc_unsigned&)                                          \
-DEFN_REL_OP_T(op,int)                                                         \
-DEFN_REL_OP_T(op,unsigned int)                                                \
-DEFN_REL_OP_T(op,long)                                                        \
-DEFN_REL_OP_T(op,unsigned long)
-
-DEFN_REL_OP(==)
-DEFN_REL_OP(!=)
-
-#undef DEFN_REL_OP_T
-#undef DEFN_REL_OP
-
-
-// reduce functions
-
-#define DEFN_RED_FNC(fnc)                                                     \
-inline                                                                        \
-bool                                                                          \
-sc_fxnum_subref_r::fnc() const                                                  \
-{                                                                             \
-    SC_FXNUM_OBSERVER_READ_( m_num )                                          \
-    get();                                                                    \
-    return static_cast<bool>( m_bv.fnc() );                                   \
-}
-
-DEFN_RED_FNC(and_reduce)
-DEFN_RED_FNC(nand_reduce)
-DEFN_RED_FNC(or_reduce)
-DEFN_RED_FNC(nor_reduce)
-DEFN_RED_FNC(xor_reduce)
-DEFN_RED_FNC(xnor_reduce)
-
-#undef DEFN_RED_FNC
-
-
-// query parameter
-
-inline
-int
-sc_fxnum_subref_r::length() const
-{
-    return m_bv.length();
-}
-
-
-// explicit conversions
-
-inline
-int
-sc_fxnum_subref_r::to_int() const
-{
-    SC_FXNUM_OBSERVER_READ_( m_num )
-    get();
-    return m_bv.to_int();
-}
-
-inline
-int64
-sc_fxnum_subref_r::to_int64() const
-{
-    SC_FXNUM_OBSERVER_READ_( m_num )
-    get();
-    return m_bv.to_int64();
-}
-
-inline
-unsigned int
-sc_fxnum_subref_r::to_uint() const
-{
-    SC_FXNUM_OBSERVER_READ_( m_num )
-    get();
-    return m_bv.to_uint();
-}
-
-inline
-uint64
-sc_fxnum_subref_r::to_uint64() const
-{
-    SC_FXNUM_OBSERVER_READ_( m_num )
-    get();
-    return m_bv.to_uint64();
-}
-
-inline
-long
-sc_fxnum_subref_r::to_long() const
-{
-    SC_FXNUM_OBSERVER_READ_( m_num )
-    get();
-    return m_bv.to_long();
-}
-
-inline
-unsigned long
-sc_fxnum_subref_r::to_ulong() const
-{
-    SC_FXNUM_OBSERVER_READ_( m_num )
-    get();
-    return m_bv.to_ulong();
-}
-
-
-#ifdef SC_DT_DEPRECATED
-
-inline
-int
-sc_fxnum_subref_r::to_signed() const
-{
-    return to_int();
-}
-
-inline
-unsigned int
-sc_fxnum_subref_r::to_unsigned() const
-{
-    return to_uint();
-}
-
-#endif
-
-
-inline
-std::string
-sc_fxnum_subref_r::to_string() const
-{
-    get();
-    return m_bv.to_string();
-}
-
-inline
-std::string
-sc_fxnum_subref_r::to_string( sc_numrep numrep ) const
-{
-    get();
-    return m_bv.to_string( numrep );
-}
-
-inline
-std::string
-sc_fxnum_subref_r::to_string( sc_numrep numrep, bool w_prefix ) const
-{
-    get();
-    return m_bv.to_string( numrep, w_prefix );
-}
-
-// implicit conversion
-
-inline
-sc_fxnum_subref_r::operator sc_bv_base () const
-{
-    SC_FXNUM_OBSERVER_READ_( m_num )
-    get();
-    return m_bv;
 }
 
 
@@ -2126,7 +1863,9 @@ sc_fxnum_subref_r::operator sc_bv_base () const
 
 inline
 sc_fxnum_subref::sc_fxnum_subref( sc_fxnum& num_, int from_, int to_ )
-    : sc_fxnum_subref_r (num_, from_, to_)
+    : m_num( num_ ), m_from( from_ ), m_to( to_ ),
+      m_bv( *new sc_bv_base( sc_max( m_from, m_to ) -
+			     sc_min( m_from, m_to ) + 1 ) )
 {}
 
 
@@ -2134,9 +1873,18 @@ sc_fxnum_subref::sc_fxnum_subref( sc_fxnum& num_, int from_, int to_ )
 
 inline
 sc_fxnum_subref::sc_fxnum_subref( const sc_fxnum_subref& a )
-    : sc_fxnum_subref_r( a )
+    : m_num( a.m_num ), m_from( a.m_from ), m_to( a.m_to ),
+      m_bv( *new sc_bv_base( a.m_bv ) )
 {}
 
+
+// destructor
+
+inline
+sc_fxnum_subref::~sc_fxnum_subref()
+{
+    delete &m_bv;
+}
 
 
 // assignment operators
@@ -2243,60 +1991,19 @@ DEFN_ASN_OP(^)
 #undef DEFN_ASN_OP
 
 
-inline
-::std::ostream&
-operator << ( ::std::ostream& os, const sc_fxnum_subref& a )
-{
-    a.print( os );
-    return os;
-}
-
-inline
-::std::istream&
-operator >> ( ::std::istream& is, sc_fxnum_subref& a )
-{
-    a.scan( is );
-    return is;
-}
-
-// ----------------------------------------------------------------------------
-//  CLASS : sc_fxnum_fast_subref_r
-// ----------------------------------------------------------------------------
-
-inline
-sc_fxnum_fast_subref_r::sc_fxnum_fast_subref_r(sc_fxnum_fast & num_,
-                                               int from_, int to_)
-    : m_num(num_), m_from(from_), m_to(to_),
-      m_bv( *new sc_bv_base( sc_max( m_from, m_to ) -
-                             sc_min( m_from, m_to ) + 1 ) )
-{}
-
-inline
-sc_fxnum_fast_subref_r::sc_fxnum_fast_subref_r(const sc_fxnum_fast_subref_r & a)
-    : m_num( a.m_num ), m_from( a.m_from ), m_to( a.m_to ),
-      m_bv( *new sc_bv_base( a.m_bv ) )
-
-{}
-
-inline
-sc_fxnum_fast_subref_r::~sc_fxnum_fast_subref_r()
-{
-    delete &m_bv;
-}
-
 // relational operators
 
 #define DEFN_REL_OP_T(op,tp)                                                  \
 inline                                                                        \
 bool                                                                          \
-operator op ( const sc_fxnum_fast_subref_r& a, tp b )                         \
+operator op ( const sc_fxnum_subref& a, tp b )                                \
 {                                                                             \
     return ( static_cast<sc_bv_base>( a ) op b );                             \
 }                                                                             \
                                                                               \
 inline                                                                        \
 bool                                                                          \
-operator op ( tp a, const sc_fxnum_fast_subref_r& b )                         \
+operator op ( tp a, const sc_fxnum_subref& b )                                \
 {                                                                             \
     return ( static_cast<sc_bv_base>( b ) op a );                             \
 }
@@ -2304,15 +2011,14 @@ operator op ( tp a, const sc_fxnum_fast_subref_r& b )                         \
 #define DEFN_REL_OP(op)                                                       \
 inline                                                                        \
 bool                                                                          \
-operator op ( const sc_fxnum_fast_subref_r& a,                                \
-            const sc_fxnum_fast_subref_r& b )                                 \
+operator op ( const sc_fxnum_subref& a, const sc_fxnum_subref& b )            \
 {                                                                             \
     return ( static_cast<sc_bv_base>( a ) op static_cast<sc_bv_base>( b ) );  \
 }                                                                             \
                                                                               \
 inline                                                                        \
 bool                                                                          \
-operator op ( const sc_fxnum_fast_subref_r& a, const sc_fxnum_subref_r& b )   \
+operator op ( const sc_fxnum_subref& a, const sc_fxnum_fast_subref& b )       \
 {                                                                             \
     return ( static_cast<sc_bv_base>( a ) op static_cast<sc_bv_base>( b ) );  \
 }                                                                             \
@@ -2340,9 +2046,9 @@ DEFN_REL_OP(!=)
 #define DEFN_RED_FNC(fnc)                                                     \
 inline                                                                        \
 bool                                                                          \
-sc_fxnum_fast_subref_r::fnc() const                                             \
+sc_fxnum_subref::fnc() const                                                  \
 {                                                                             \
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )                                     \
+    SC_FXNUM_OBSERVER_READ_( m_num )                                          \
     get();                                                                    \
     return static_cast<bool>( m_bv.fnc() );                                   \
 }
@@ -2361,7 +2067,7 @@ DEFN_RED_FNC(xnor_reduce)
 
 inline
 int
-sc_fxnum_fast_subref_r::length() const
+sc_fxnum_subref::length() const
 {
     return m_bv.length();
 }
@@ -2371,54 +2077,54 @@ sc_fxnum_fast_subref_r::length() const
 
 inline
 int
-sc_fxnum_fast_subref_r::to_int() const
+sc_fxnum_subref::to_int() const
 {
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    SC_FXNUM_OBSERVER_READ_( m_num )
     get();
     return m_bv.to_int();
 }
 
 inline
 int64
-sc_fxnum_fast_subref_r::to_int64() const
+sc_fxnum_subref::to_int64() const
 {
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    SC_FXNUM_OBSERVER_READ_( m_num )
     get();
     return m_bv.to_int64();
 }
 
 inline
 unsigned int
-sc_fxnum_fast_subref_r::to_uint() const
+sc_fxnum_subref::to_uint() const
 {
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    SC_FXNUM_OBSERVER_READ_( m_num )
     get();
     return m_bv.to_uint();
 }
 
 inline
 uint64
-sc_fxnum_fast_subref_r::to_uint64() const
+sc_fxnum_subref::to_uint64() const
 {
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    SC_FXNUM_OBSERVER_READ_( m_num )
     get();
     return m_bv.to_uint64();
 }
 
 inline
 long
-sc_fxnum_fast_subref_r::to_long() const
+sc_fxnum_subref::to_long() const
 {
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    SC_FXNUM_OBSERVER_READ_( m_num )
     get();
     return m_bv.to_long();
 }
 
 inline
 unsigned long
-sc_fxnum_fast_subref_r::to_ulong() const
+sc_fxnum_subref::to_ulong() const
 {
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    SC_FXNUM_OBSERVER_READ_( m_num )
     get();
     return m_bv.to_ulong();
 }
@@ -2428,14 +2134,14 @@ sc_fxnum_fast_subref_r::to_ulong() const
 
 inline
 int
-sc_fxnum_fast_subref_r::to_signed() const
+sc_fxnum_subref::to_signed() const
 {
     return to_int();
 }
 
 inline
 unsigned int
-sc_fxnum_fast_subref_r::to_unsigned() const
+sc_fxnum_subref::to_unsigned() const
 {
     return to_uint();
 }
@@ -2444,24 +2150,24 @@ sc_fxnum_fast_subref_r::to_unsigned() const
 
 
 inline
-std::string
-sc_fxnum_fast_subref_r::to_string() const
+const std::string
+sc_fxnum_subref::to_string() const
 {
     get();
     return m_bv.to_string();
 }
 
 inline
-std::string
-sc_fxnum_fast_subref_r::to_string( sc_numrep numrep ) const
+const std::string
+sc_fxnum_subref::to_string( sc_numrep numrep ) const
 {
     get();
     return m_bv.to_string( numrep );
 }
 
 inline
-std::string
-sc_fxnum_fast_subref_r::to_string( sc_numrep numrep, bool w_prefix ) const
+const std::string
+sc_fxnum_subref::to_string( sc_numrep numrep, bool w_prefix ) const
 {
     get();
     return m_bv.to_string( numrep, w_prefix );
@@ -2471,20 +2177,30 @@ sc_fxnum_fast_subref_r::to_string( sc_numrep numrep, bool w_prefix ) const
 // implicit conversion
 
 inline
-sc_fxnum_fast_subref_r::operator sc_bv_base () const
+sc_fxnum_subref::operator sc_bv_base () const
 {
-    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    SC_FXNUM_OBSERVER_READ_( m_num )
     get();
     return m_bv;
 }
 
+
 inline
 ::std::ostream&
-operator << ( ::std::ostream& os, const sc_fxnum_fast_subref_r& a )
+operator << ( ::std::ostream& os, const sc_fxnum_subref& a )
 {
     a.print( os );
     return os;
 }
+
+inline
+::std::istream&
+operator >> ( ::std::istream& is, sc_fxnum_subref& a )
+{
+    a.scan( is );
+    return is;
+}
+
 
 // ----------------------------------------------------------------------------
 //  CLASS : sc_fxnum_fast_subref
@@ -2497,8 +2213,10 @@ operator << ( ::std::ostream& os, const sc_fxnum_fast_subref_r& a )
 
 inline
 sc_fxnum_fast_subref::sc_fxnum_fast_subref( sc_fxnum_fast& num_,
-                                            int from_, int to_ )
-    : sc_fxnum_fast_subref_r( num_ , from_ , to_ )
+					    int from_, int to_ )
+    : m_num( num_ ), m_from( from_ ), m_to( to_ ),
+      m_bv( *new sc_bv_base( sc_max( m_from, m_to ) -
+			     sc_min( m_from, m_to ) + 1 ) )
 {}
 
 
@@ -2506,8 +2224,18 @@ sc_fxnum_fast_subref::sc_fxnum_fast_subref( sc_fxnum_fast& num_,
 
 inline
 sc_fxnum_fast_subref::sc_fxnum_fast_subref( const sc_fxnum_fast_subref& a )
-    : sc_fxnum_fast_subref_r(a)
+    : m_num( a.m_num ), m_from( a.m_from ), m_to( a.m_to ),
+      m_bv( *new sc_bv_base( a.m_bv ) )
 {}
+
+
+// destructor
+
+inline
+sc_fxnum_fast_subref::~sc_fxnum_fast_subref()
+{
+    delete &m_bv;
+}
 
 
 // assignment operators
@@ -2614,6 +2342,208 @@ DEFN_ASN_OP(^)
 #undef DEFN_ASN_OP
 
 
+// relational operators
+
+#define DEFN_REL_OP_T(op,tp)                                                  \
+inline                                                                        \
+bool                                                                          \
+operator op ( const sc_fxnum_fast_subref& a, tp b )                           \
+{                                                                             \
+    return ( static_cast<sc_bv_base>( a ) op b );                             \
+}                                                                             \
+                                                                              \
+inline                                                                        \
+bool                                                                          \
+operator op ( tp a, const sc_fxnum_fast_subref& b )                           \
+{                                                                             \
+    return ( static_cast<sc_bv_base>( b ) op a );                             \
+}
+
+#define DEFN_REL_OP(op)                                                       \
+inline                                                                        \
+bool                                                                          \
+operator op ( const sc_fxnum_fast_subref& a, const sc_fxnum_fast_subref& b )  \
+{                                                                             \
+    return ( static_cast<sc_bv_base>( a ) op static_cast<sc_bv_base>( b ) );  \
+}                                                                             \
+                                                                              \
+inline                                                                        \
+bool                                                                          \
+operator op ( const sc_fxnum_fast_subref& a, const sc_fxnum_subref& b )       \
+{                                                                             \
+    return ( static_cast<sc_bv_base>( a ) op static_cast<sc_bv_base>( b ) );  \
+}                                                                             \
+                                                                              \
+DEFN_REL_OP_T(op,const sc_bv_base&)                                           \
+DEFN_REL_OP_T(op,const sc_lv_base&)                                           \
+DEFN_REL_OP_T(op,const char*)                                                 \
+DEFN_REL_OP_T(op,const bool*)                                                 \
+DEFN_REL_OP_T(op,const sc_signed&)                                            \
+DEFN_REL_OP_T(op,const sc_unsigned&)                                          \
+DEFN_REL_OP_T(op,int)                                                         \
+DEFN_REL_OP_T(op,unsigned int)                                                \
+DEFN_REL_OP_T(op,long)                                                        \
+DEFN_REL_OP_T(op,unsigned long)
+
+DEFN_REL_OP(==)
+DEFN_REL_OP(!=)
+
+#undef DEFN_REL_OP_T
+#undef DEFN_REL_OP
+
+
+// reduce functions
+
+#define DEFN_RED_FNC(fnc)                                                     \
+inline                                                                        \
+bool                                                                          \
+sc_fxnum_fast_subref::fnc() const                                             \
+{                                                                             \
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )                                     \
+    get();                                                                    \
+    return static_cast<bool>( m_bv.fnc() );                                   \
+}
+
+DEFN_RED_FNC(and_reduce)
+DEFN_RED_FNC(nand_reduce)
+DEFN_RED_FNC(or_reduce)
+DEFN_RED_FNC(nor_reduce)
+DEFN_RED_FNC(xor_reduce)
+DEFN_RED_FNC(xnor_reduce)
+
+#undef DEFN_RED_FNC
+
+
+// query parameter
+
+inline
+int
+sc_fxnum_fast_subref::length() const
+{
+    return m_bv.length();
+}
+
+
+// explicit conversions
+
+inline
+int
+sc_fxnum_fast_subref::to_int() const
+{
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    get();
+    return m_bv.to_int();
+}
+
+inline
+int64
+sc_fxnum_fast_subref::to_int64() const
+{
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    get();
+    return m_bv.to_int64();
+}
+
+inline
+unsigned int
+sc_fxnum_fast_subref::to_uint() const
+{
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    get();
+    return m_bv.to_uint();
+}
+
+inline
+uint64
+sc_fxnum_fast_subref::to_uint64() const
+{
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    get();
+    return m_bv.to_uint64();
+}
+
+inline
+long
+sc_fxnum_fast_subref::to_long() const
+{
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    get();
+    return m_bv.to_long();
+}
+
+inline
+unsigned long
+sc_fxnum_fast_subref::to_ulong() const
+{
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    get();
+    return m_bv.to_ulong();
+}
+
+
+#ifdef SC_DT_DEPRECATED
+
+inline
+int
+sc_fxnum_fast_subref::to_signed() const
+{
+    return to_int();
+}
+
+inline
+unsigned int
+sc_fxnum_fast_subref::to_unsigned() const
+{
+    return to_uint();
+}
+
+#endif
+
+
+inline
+const std::string
+sc_fxnum_fast_subref::to_string() const
+{
+    get();
+    return m_bv.to_string();
+}
+
+inline
+const std::string
+sc_fxnum_fast_subref::to_string( sc_numrep numrep ) const
+{
+    get();
+    return m_bv.to_string( numrep );
+}
+
+inline
+const std::string
+sc_fxnum_fast_subref::to_string( sc_numrep numrep, bool w_prefix ) const
+{
+    get();
+    return m_bv.to_string( numrep, w_prefix );
+}
+
+
+// implicit conversion
+
+inline
+sc_fxnum_fast_subref::operator sc_bv_base () const
+{
+    SC_FXNUM_FAST_OBSERVER_READ_( m_num )
+    get();
+    return m_bv;
+}
+
+
+inline
+::std::ostream&
+operator << ( ::std::ostream& os, const sc_fxnum_fast_subref& a )
+{
+    a.print( os );
+    return os;
+}
+
 inline
 ::std::istream&
 operator >> ( ::std::istream& is, sc_fxnum_fast_subref& a )
@@ -2700,12 +2630,14 @@ DEFN_CTOR_T_B(const sc_fxval&)
 DEFN_CTOR_T_C(const sc_fxval_fast&)
 DEFN_CTOR_T_B(const sc_fxnum&)
 DEFN_CTOR_T_C(const sc_fxnum_fast&)
+#ifndef SC_FX_EXCLUDE_OTHER
 DEFN_CTOR_T_A(int64)
 DEFN_CTOR_T_A(uint64)
 DEFN_CTOR_T_D(const sc_int_base&)
 DEFN_CTOR_T_D(const sc_uint_base&)
 DEFN_CTOR_T_A(const sc_signed&)
 DEFN_CTOR_T_A(const sc_unsigned&)
+#endif
 
 #undef DEFN_CTOR_T
 #undef DEFN_CTOR_T_A
@@ -2735,7 +2667,7 @@ sc_fxnum::get_rep() const
 // unary operators
 
 inline
-sc_fxval
+const sc_fxval
 sc_fxnum::operator - () const
 {
     SC_FXNUM_OBSERVER_READ_( *this )
@@ -2743,7 +2675,7 @@ sc_fxnum::operator - () const
 }
 
 inline
-sc_fxval
+const sc_fxval
 sc_fxnum::operator + () const
 {
     SC_FXNUM_OBSERVER_READ_( *this )
@@ -2777,7 +2709,7 @@ neg( sc_fxnum& c, const sc_fxnum& a )
 
 #define DEFN_BIN_OP_T(op,fnc,tp)                                              \
 inline                                                                        \
-sc_fxval                                                                      \
+const sc_fxval                                                                \
 operator op ( const sc_fxnum& a, tp b )                                       \
 {                                                                             \
     SC_FXNUM_OBSERVER_READ_( a )                                              \
@@ -2786,7 +2718,7 @@ operator op ( const sc_fxnum& a, tp b )                                       \
 }                                                                             \
                                                                               \
 inline                                                                        \
-sc_fxval                                                                      \
+const sc_fxval                                                                \
 operator op ( tp a, const sc_fxnum& b )                                       \
 {                                                                             \
     SC_FXNUM_OBSERVER_READ_( b )                                              \
@@ -2794,6 +2726,7 @@ operator op ( tp a, const sc_fxnum& b )                                       \
     return sc_fxval( sc_dt::fnc ## _scfx_rep( *tmp.get_rep(), *b.m_rep ) );  \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_BIN_OP_OTHER(op,fnc)                                             \
 DEFN_BIN_OP_T(op,fnc,int64)                                                   \
 DEFN_BIN_OP_T(op,fnc,uint64)                                                  \
@@ -2801,10 +2734,13 @@ DEFN_BIN_OP_T(op,fnc,const sc_int_base&)                                      \
 DEFN_BIN_OP_T(op,fnc,const sc_uint_base&)                                     \
 DEFN_BIN_OP_T(op,fnc,const sc_signed&)                                        \
 DEFN_BIN_OP_T(op,fnc,const sc_unsigned&)
+#else
+#define DEFN_BIN_OP_OTHER(op,fnc)
+#endif
 
 #define DEFN_BIN_OP(op,fnc)                                                   \
 inline                                                                        \
-sc_fxval                                                                      \
+const sc_fxval                                                                \
 operator op ( const sc_fxnum& a, const sc_fxnum& b )                          \
 {                                                                             \
     SC_FXNUM_OBSERVER_READ_( a )                                              \
@@ -2813,7 +2749,7 @@ operator op ( const sc_fxnum& a, const sc_fxnum& b )                          \
 }                                                                             \
                                                                               \
 inline                                                                        \
-sc_fxval                                                                      \
+const sc_fxval                                                                \
 operator op ( const sc_fxnum& a, const sc_fxval& b )                          \
 {                                                                             \
     SC_FXNUM_OBSERVER_READ_( a )                                              \
@@ -2821,7 +2757,7 @@ operator op ( const sc_fxnum& a, const sc_fxval& b )                          \
 }                                                                             \
                                                                               \
 inline                                                                        \
-sc_fxval                                                                      \
+const sc_fxval                                                                \
 operator op ( const sc_fxval& a, const sc_fxnum& b )                          \
 {                                                                             \
     SC_FXNUM_OBSERVER_READ_( b )                                              \
@@ -2845,7 +2781,7 @@ DEFN_BIN_OP(-,sub)
 // don't use macros
 //DEFN_BIN_OP(/,div)
 inline
-sc_fxval
+const sc_fxval
 operator / ( const sc_fxnum& a, const sc_fxnum& b )
 {
     SC_FXNUM_OBSERVER_READ_( a )
@@ -2854,7 +2790,7 @@ operator / ( const sc_fxnum& a, const sc_fxnum& b )
 }
 
 inline
-sc_fxval
+const sc_fxval
 operator / ( const sc_fxnum& a, const sc_fxval& b )
 {
     SC_FXNUM_OBSERVER_READ_( a )
@@ -2862,7 +2798,7 @@ operator / ( const sc_fxnum& a, const sc_fxval& b )
 }
 
 inline
-sc_fxval
+const sc_fxval
 operator / ( const sc_fxval& a, const sc_fxnum& b )
 {
     SC_FXNUM_OBSERVER_READ_( b )
@@ -2879,12 +2815,14 @@ DEFN_BIN_OP_T(/,div,const char*)
 DEFN_BIN_OP_T(/,div,const sc_fxval_fast&)
 DEFN_BIN_OP_T(/,div,const sc_fxnum_fast&)
 //DEFN_BIN_OP_OTHER(/,div)
+#ifndef SC_FX_EXCLUDE_OTHER
 DEFN_BIN_OP_T(/,div,int64)
 DEFN_BIN_OP_T(/,div,uint64)
 DEFN_BIN_OP_T(/,div,const sc_int_base&)
 DEFN_BIN_OP_T(/,div,const sc_uint_base&)
 DEFN_BIN_OP_T(/,div,const sc_signed&)
 DEFN_BIN_OP_T(/,div,const sc_unsigned&)
+#endif
 
 #undef DEFN_BIN_OP_T
 #undef DEFN_BIN_OP_OTHER
@@ -2892,7 +2830,7 @@ DEFN_BIN_OP_T(/,div,const sc_unsigned&)
 
 
 inline
-sc_fxval
+const sc_fxval
 operator << ( const sc_fxnum& a, int b )
 {
     SC_FXNUM_OBSERVER_READ_( a )
@@ -2900,7 +2838,7 @@ operator << ( const sc_fxnum& a, int b )
 }
 
 inline
-sc_fxval
+const sc_fxval
 operator >> ( const sc_fxnum& a, int b )
 {
     SC_FXNUM_OBSERVER_READ_( a )
@@ -2953,6 +2891,7 @@ fnc ( sc_fxnum& c, tp a, const sc_fxnum& b )                                  \
     SC_FXNUM_OBSERVER_WRITE_( c )                                             \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_BIN_FNC_OTHER(fnc)                                               \
 DEFN_BIN_FNC_T(fnc,int64)                                                     \
 DEFN_BIN_FNC_T(fnc,uint64)                                                    \
@@ -2960,6 +2899,9 @@ DEFN_BIN_FNC_T(fnc,const sc_int_base&)                                        \
 DEFN_BIN_FNC_T(fnc,const sc_uint_base&)                                       \
 DEFN_BIN_FNC_T(fnc,const sc_signed&)                                          \
 DEFN_BIN_FNC_T(fnc,const sc_unsigned&)
+#else
+#define DEFN_BIN_FNC_OTHER(fnc)
+#endif
 
 #define DEFN_BIN_FNC(fnc)                                                     \
 inline                                                                        \
@@ -3104,6 +3046,7 @@ operator op ( tp a, const sc_fxnum& b )                                       \
     return ( ret );                                                           \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_REL_OP_OTHER(op,ret)                                             \
 DEFN_REL_OP_T(op,ret,int64)                                                   \
 DEFN_REL_OP_T(op,ret,uint64)                                                  \
@@ -3111,6 +3054,9 @@ DEFN_REL_OP_T(op,ret,const sc_int_base&)                                      \
 DEFN_REL_OP_T(op,ret,const sc_uint_base&)                                     \
 DEFN_REL_OP_T(op,ret,const sc_signed&)                                        \
 DEFN_REL_OP_T(op,ret,const sc_unsigned&)
+#else
+#define DEFN_REL_OP_OTHER(op,ret)
+#endif
 
 #define DEFN_REL_OP(op,ret)                                                   \
 inline                                                                        \
@@ -3211,12 +3157,14 @@ DEFN_ASN_OP_T(double)
 DEFN_ASN_OP_T(const char*)
 DEFN_ASN_OP_T(const sc_fxval_fast&)
 DEFN_ASN_OP_T(const sc_fxnum_fast&)
+#ifndef SC_FX_EXCLUDE_OTHER
 DEFN_ASN_OP_T(int64)
 DEFN_ASN_OP_T(uint64)
 DEFN_ASN_OP_T(const sc_int_base&)
 DEFN_ASN_OP_T(const sc_uint_base&)
 DEFN_ASN_OP_T(const sc_signed&)
 DEFN_ASN_OP_T(const sc_unsigned&)
+#endif
 
 #undef DEFN_ASN_OP_T
 
@@ -3236,6 +3184,7 @@ sc_fxnum::operator op ( tp b )                                                \
     return *this;                                                             \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_ASN_OP_OTHER(op,fnc)                                             \
 DEFN_ASN_OP_T(op,fnc,int64)                                                   \
 DEFN_ASN_OP_T(op,fnc,uint64)                                                  \
@@ -3243,6 +3192,9 @@ DEFN_ASN_OP_T(op,fnc,const sc_int_base&)                                      \
 DEFN_ASN_OP_T(op,fnc,const sc_uint_base&)                                     \
 DEFN_ASN_OP_T(op,fnc,const sc_signed&)                                        \
 DEFN_ASN_OP_T(op,fnc,const sc_unsigned&)
+#else
+#define DEFN_ASN_OP_OTHER(op,fnc)
+#endif
 
 #define DEFN_ASN_OP(op,fnc)                                                   \
 inline                                                                        \
@@ -3319,7 +3271,7 @@ sc_fxnum::operator >>= ( int b )
 // auto-increment and auto-decrement
 
 inline
-sc_fxval
+const sc_fxval
 sc_fxnum::operator ++ ( int )
 {
     sc_fxval c( *this );
@@ -3328,7 +3280,7 @@ sc_fxnum::operator ++ ( int )
 }
 
 inline
-sc_fxval
+const sc_fxval
 sc_fxnum::operator -- ( int )
 {
     sc_fxval c( *this );
@@ -3356,11 +3308,11 @@ sc_fxnum::operator -- ()
 // bit selection
 
 inline
-sc_fxnum_bitref_r
+const sc_fxnum_bitref
 sc_fxnum::operator [] ( int i ) const
 {
     SC_ERROR_IF_( i < 0 || i >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
-    return sc_fxnum_bitref_r( const_cast<sc_fxnum&>( *this ),
+    return sc_fxnum_bitref( const_cast<sc_fxnum&>( *this ),
 			    i - m_params.fwl() );
 }
 
@@ -3373,11 +3325,11 @@ sc_fxnum::operator [] ( int i )
 }
 
 inline
-sc_fxnum_bitref_r
+const sc_fxnum_bitref
 sc_fxnum::bit( int i ) const
 {
     SC_ERROR_IF_( i < 0 || i >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
-    return sc_fxnum_bitref_r( const_cast<sc_fxnum&>( *this ),
+    return sc_fxnum_bitref( const_cast<sc_fxnum&>( *this ),
 			    i - m_params.fwl() );
 }
 
@@ -3393,13 +3345,13 @@ sc_fxnum::bit( int i )
 // part selection
 
 inline
-sc_fxnum_subref_r
+const sc_fxnum_subref
 sc_fxnum::operator () ( int i, int j ) const
 {
     SC_ERROR_IF_( i < 0 || i >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
     SC_ERROR_IF_( j < 0 || j >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
 
-    return sc_fxnum_subref_r( const_cast<sc_fxnum&>( *this ),
+    return sc_fxnum_subref( const_cast<sc_fxnum&>( *this ),
 			    i - m_params.fwl(), j - m_params.fwl() );
 }
 
@@ -3414,13 +3366,13 @@ sc_fxnum::operator () ( int i, int j )
 }
 
 inline
-sc_fxnum_subref_r
+const sc_fxnum_subref
 sc_fxnum::range( int i, int j ) const
 {
     SC_ERROR_IF_( i < 0 || i >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
     SC_ERROR_IF_( j < 0 || j >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
 
-    return sc_fxnum_subref_r( const_cast<sc_fxnum&>( *this ),
+    return sc_fxnum_subref( const_cast<sc_fxnum&>( *this ),
 			    i - m_params.fwl(), j - m_params.fwl() );
 }
 
@@ -3436,7 +3388,7 @@ sc_fxnum::range( int i, int j )
 
 
 inline
-sc_fxnum_subref_r
+const sc_fxnum_subref
 sc_fxnum::operator () () const
 {
     return this->operator () ( m_params.wl() - 1, 0 );
@@ -3450,7 +3402,7 @@ sc_fxnum::operator () ()
 }
 
 inline
-sc_fxnum_subref_r
+const sc_fxnum_subref
 sc_fxnum::range() const
 {
     return this->range( m_params.wl() - 1, 0 );
@@ -3600,7 +3552,7 @@ sc_fxnum::overflow_flag() const
 
 
 inline
-sc_fxval
+const sc_fxval
 sc_fxnum::value() const
 {
     SC_FXNUM_OBSERVER_READ_( *this )
@@ -3808,12 +3760,14 @@ DEFN_CTOR_T_B(const char*)
 DEFN_CTOR_T_C(const sc_fxval&)
 DEFN_CTOR_T_C(const sc_fxval_fast&)
 DEFN_CTOR_T_C(const sc_fxnum&)
+#ifndef SC_FX_EXCLUDE_OTHER
 DEFN_CTOR_T_A(int64)
 DEFN_CTOR_T_A(uint64)
 DEFN_CTOR_T_C(const sc_int_base&)
 DEFN_CTOR_T_C(const sc_uint_base&)
 DEFN_CTOR_T_C(const sc_signed&)
 DEFN_CTOR_T_C(const sc_unsigned&)
+#endif
 
 #undef DEFN_CTOR_T
 #undef DEFN_CTOR_T_A
@@ -3843,7 +3797,7 @@ sc_fxnum_fast::get_val() const
 // unary operators
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 sc_fxnum_fast::operator - () const
 {
     SC_FXNUM_FAST_OBSERVER_READ_( *this )
@@ -3851,7 +3805,7 @@ sc_fxnum_fast::operator - () const
 }
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 sc_fxnum_fast::operator + () const
 {
     SC_FXNUM_FAST_OBSERVER_READ_( *this )
@@ -3884,7 +3838,7 @@ neg( sc_fxnum_fast& c, const sc_fxnum_fast& a )
 
 #define DEFN_BIN_OP_T(op,tp)                                                  \
 inline                                                                        \
-sc_fxval_fast                                                                 \
+const sc_fxval_fast                                                           \
 operator op ( const sc_fxnum_fast& a, tp b )                                  \
 {                                                                             \
     SC_FXNUM_FAST_OBSERVER_READ_( a )                                         \
@@ -3893,7 +3847,7 @@ operator op ( const sc_fxnum_fast& a, tp b )                                  \
 }                                                                             \
                                                                               \
 inline                                                                        \
-sc_fxval_fast                                                                 \
+const sc_fxval_fast                                                           \
 operator op ( tp a, const sc_fxnum_fast& b )                                  \
 {                                                                             \
     SC_FXNUM_FAST_OBSERVER_READ_( b )                                         \
@@ -3901,6 +3855,7 @@ operator op ( tp a, const sc_fxnum_fast& b )                                  \
     return sc_fxval_fast( tmp.get_val() op b.m_val );                         \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_BIN_OP_OTHER(op)                                                 \
 DEFN_BIN_OP_T(op,int64)                                                       \
 DEFN_BIN_OP_T(op,uint64)                                                      \
@@ -3908,10 +3863,13 @@ DEFN_BIN_OP_T(op,const sc_int_base&)                                          \
 DEFN_BIN_OP_T(op,const sc_uint_base&)                                         \
 DEFN_BIN_OP_T(op,const sc_signed&)                                            \
 DEFN_BIN_OP_T(op,const sc_unsigned&)
+#else
+#define DEFN_BIN_OP_OTHER(op)
+#endif
 
 #define DEFN_BIN_OP(op,dummy)                                                 \
 inline                                                                        \
-sc_fxval_fast                                                                 \
+const sc_fxval_fast                                                           \
 operator op ( const sc_fxnum_fast& a, const sc_fxnum_fast& b )                \
 {                                                                             \
     SC_FXNUM_FAST_OBSERVER_READ_( a )                                         \
@@ -3920,7 +3878,7 @@ operator op ( const sc_fxnum_fast& a, const sc_fxnum_fast& b )                \
 }                                                                             \
                                                                               \
 inline                                                                        \
-sc_fxval_fast                                                                 \
+const sc_fxval_fast                                                           \
 operator op ( const sc_fxnum_fast& a, const sc_fxval_fast& b )                \
 {                                                                             \
     SC_FXNUM_FAST_OBSERVER_READ_( a )                                         \
@@ -3928,7 +3886,7 @@ operator op ( const sc_fxnum_fast& a, const sc_fxval_fast& b )                \
 }                                                                             \
                                                                               \
 inline                                                                        \
-sc_fxval_fast                                                                 \
+const sc_fxval_fast                                                           \
 operator op ( const sc_fxval_fast& a, const sc_fxnum_fast& b )                \
 {                                                                             \
     SC_FXNUM_FAST_OBSERVER_READ_( b )                                         \
@@ -3949,7 +3907,7 @@ DEFN_BIN_OP(+,add)
 DEFN_BIN_OP(-,sub)
 //DEFN_BIN_OP(/,div)
 inline
-sc_fxval_fast
+const sc_fxval_fast
 operator / ( const sc_fxnum_fast& a, const sc_fxnum_fast& b )
 {
     SC_FXNUM_FAST_OBSERVER_READ_( a )
@@ -3958,7 +3916,7 @@ operator / ( const sc_fxnum_fast& a, const sc_fxnum_fast& b )
 }
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 operator / ( const sc_fxnum_fast& a, const sc_fxval_fast& b )
 {
     SC_FXNUM_FAST_OBSERVER_READ_( a )
@@ -3966,7 +3924,7 @@ operator / ( const sc_fxnum_fast& a, const sc_fxval_fast& b )
 }
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 operator / ( const sc_fxval_fast& a, const sc_fxnum_fast& b )
 {
     SC_FXNUM_FAST_OBSERVER_READ_( b )
@@ -3981,12 +3939,14 @@ DEFN_BIN_OP_T(/,float)
 DEFN_BIN_OP_T(/,double)
 DEFN_BIN_OP_T(/,const char*)
 //DEFN_BIN_OP_OTHER(/)
+#ifndef SC_FX_EXCLUDE_OTHER
 DEFN_BIN_OP_T(/,int64)
 DEFN_BIN_OP_T(/,uint64)
 DEFN_BIN_OP_T(/,const sc_int_base&)
 DEFN_BIN_OP_T(/,const sc_uint_base&)
 DEFN_BIN_OP_T(/,const sc_signed&)
 DEFN_BIN_OP_T(/,const sc_unsigned&)
+#endif
 
 #undef DEFN_BIN_OP_T
 #undef DEFN_BIN_OP_OTHER
@@ -3994,7 +3954,7 @@ DEFN_BIN_OP_T(/,const sc_unsigned&)
 
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 operator << ( const sc_fxnum_fast& a, int b )
 {
     SC_FXNUM_FAST_OBSERVER_READ_( a )
@@ -4002,7 +3962,7 @@ operator << ( const sc_fxnum_fast& a, int b )
 }
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 operator >> ( const sc_fxnum_fast& a, int b )
 {
     SC_FXNUM_FAST_OBSERVER_READ_( a )
@@ -4053,6 +4013,7 @@ fnc ( sc_fxnum_fast& c, tp a, const sc_fxnum_fast& b )                        \
     SC_FXNUM_FAST_OBSERVER_WRITE_( c )                                        \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_BIN_FNC_OTHER(fnc,op)                                            \
 DEFN_BIN_FNC_T(fnc,op,int64)                                                  \
 DEFN_BIN_FNC_T(fnc,op,uint64)                                                 \
@@ -4060,6 +4021,9 @@ DEFN_BIN_FNC_T(fnc,op,const sc_int_base&)                                     \
 DEFN_BIN_FNC_T(fnc,op,const sc_uint_base&)                                    \
 DEFN_BIN_FNC_T(fnc,op,const sc_signed&)                                       \
 DEFN_BIN_FNC_T(fnc,op,const sc_unsigned&)
+#else
+#define DEFN_BIN_FNC_OTHER(fnc,op)
+#endif
 
 #define DEFN_BIN_FNC(fnc,op)                                                  \
 inline                                                                        \
@@ -4197,6 +4161,7 @@ operator op ( tp a, const sc_fxnum_fast& b )                                  \
     return ( tmp.get_val() op b.m_val );                                      \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_REL_OP_OTHER(op)                                                 \
 DEFN_REL_OP_T(op,int64)                                                       \
 DEFN_REL_OP_T(op,uint64)                                                      \
@@ -4204,6 +4169,9 @@ DEFN_REL_OP_T(op,const sc_int_base&)                                          \
 DEFN_REL_OP_T(op,const sc_uint_base&)                                         \
 DEFN_REL_OP_T(op,const sc_signed&)                                            \
 DEFN_REL_OP_T(op,const sc_unsigned&)
+#else
+#define DEFN_REL_OP_OTHER(op)
+#endif
 
 #define DEFN_REL_OP(op)                                                       \
 inline                                                                        \
@@ -4299,12 +4267,14 @@ DEFN_ASN_OP_T(double)
 DEFN_ASN_OP_T(const char*)
 DEFN_ASN_OP_T(const sc_fxval&)
 DEFN_ASN_OP_T(const sc_fxnum&)
+#ifndef SC_FX_EXCLUDE_OTHER
 DEFN_ASN_OP_T(int64)
 DEFN_ASN_OP_T(uint64)
 DEFN_ASN_OP_T(const sc_int_base&)
 DEFN_ASN_OP_T(const sc_uint_base&)
 DEFN_ASN_OP_T(const sc_signed&)
 DEFN_ASN_OP_T(const sc_unsigned&)
+#endif
 
 #undef DEFN_ASN_OP_T
 
@@ -4322,6 +4292,7 @@ sc_fxnum_fast::operator op ( tp b )                                           \
     return *this;                                                             \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_ASN_OP_OTHER(op)                                                 \
 DEFN_ASN_OP_T(op,int64)                                                       \
 DEFN_ASN_OP_T(op,uint64)                                                      \
@@ -4329,6 +4300,9 @@ DEFN_ASN_OP_T(op,const sc_int_base&)                                          \
 DEFN_ASN_OP_T(op,const sc_uint_base&)                                         \
 DEFN_ASN_OP_T(op,const sc_signed&)                                            \
 DEFN_ASN_OP_T(op,const sc_unsigned&)
+#else
+#define DEFN_ASN_OP_OTHER(op)
+#endif
 
 #define DEFN_ASN_OP(op)                                                       \
 inline                                                                        \
@@ -4401,7 +4375,7 @@ sc_fxnum_fast::operator >>= ( int b )
 // auto-increment and auto-decrement
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 sc_fxnum_fast::operator ++ ( int )
 {
     SC_FXNUM_FAST_OBSERVER_READ_( *this )
@@ -4414,7 +4388,7 @@ sc_fxnum_fast::operator ++ ( int )
 }
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 sc_fxnum_fast::operator -- ( int )
 {
     SC_FXNUM_FAST_OBSERVER_READ_( *this )
@@ -4452,11 +4426,11 @@ sc_fxnum_fast::operator -- ()
 // bit selection
 
 inline
-sc_fxnum_fast_bitref_r
+const sc_fxnum_fast_bitref
 sc_fxnum_fast::operator [] ( int i ) const
 {
     SC_ERROR_IF_( i < 0 || i >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
-    return sc_fxnum_fast_bitref_r( const_cast<sc_fxnum_fast&>( *this ),
+    return sc_fxnum_fast_bitref( const_cast<sc_fxnum_fast&>( *this ),
 				 i - m_params.fwl() );
 }
 
@@ -4469,11 +4443,11 @@ sc_fxnum_fast::operator [] ( int i )
 }
 
 inline
-sc_fxnum_fast_bitref_r
+const sc_fxnum_fast_bitref
 sc_fxnum_fast::bit( int i ) const
 {
     SC_ERROR_IF_( i < 0 || i >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
-    return sc_fxnum_fast_bitref_r( const_cast<sc_fxnum_fast&>( *this ),
+    return sc_fxnum_fast_bitref( const_cast<sc_fxnum_fast&>( *this ),
 				 i - m_params.fwl() );
 }
 
@@ -4489,13 +4463,13 @@ sc_fxnum_fast::bit( int i )
 // part selection
 
 inline
-sc_fxnum_fast_subref_r
+const sc_fxnum_fast_subref
 sc_fxnum_fast::operator () ( int i, int j ) const
 {
     SC_ERROR_IF_( i < 0 || i >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
     SC_ERROR_IF_( j < 0 || j >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
 
-    return sc_fxnum_fast_subref_r( const_cast<sc_fxnum_fast&>( *this ),
+    return sc_fxnum_fast_subref( const_cast<sc_fxnum_fast&>( *this ),
 				 i - m_params.fwl(), j - m_params.fwl() );
 }
 
@@ -4511,13 +4485,13 @@ sc_fxnum_fast::operator () ( int i, int j )
 }
 
 inline
-sc_fxnum_fast_subref_r
+const sc_fxnum_fast_subref
 sc_fxnum_fast::range( int i, int j ) const
 {
     SC_ERROR_IF_( i < 0 || i >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
     SC_ERROR_IF_( j < 0 || j >= m_params.wl(), sc_core::SC_ID_OUT_OF_RANGE_ );
 
-    return sc_fxnum_fast_subref_r( const_cast<sc_fxnum_fast&>( *this ),
+    return sc_fxnum_fast_subref( const_cast<sc_fxnum_fast&>( *this ),
 				 i - m_params.fwl(), j - m_params.fwl() );
 }
 
@@ -4533,7 +4507,7 @@ sc_fxnum_fast::range( int i, int j )
 }
 
 inline
-sc_fxnum_fast_subref_r
+const sc_fxnum_fast_subref
 sc_fxnum_fast::operator () () const
 {
     return this->operator () ( m_params.wl() - 1, 0 );
@@ -4547,7 +4521,7 @@ sc_fxnum_fast::operator () ()
 }
 
 inline
-sc_fxnum_fast_subref_r
+const sc_fxnum_fast_subref
 sc_fxnum_fast::range() const
 {
     return this->range( m_params.wl() - 1, 0 );
@@ -4718,7 +4692,7 @@ sc_fxnum_fast::overflow_flag() const
 
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 sc_fxnum_fast::value() const
 {
     SC_FXNUM_FAST_OBSERVER_READ_( *this )
@@ -4841,7 +4815,7 @@ sc_fxval::sc_fxval( const sc_fxnum_fast& a,
 
 #define DEFN_BIN_OP_T(op,fnc,tp)                                              \
 inline                                                                        \
-sc_fxval                                                                \
+const sc_fxval                                                                \
 operator op ( const sc_fxval& a, tp b )                                       \
 {                                                                             \
     SC_FXVAL_OBSERVER_READ_( a )                                              \
@@ -4850,7 +4824,7 @@ operator op ( const sc_fxval& a, tp b )                                       \
 }                                                                             \
                                                                               \
 inline                                                                        \
-sc_fxval                                                                      \
+const sc_fxval                                                                \
 operator op ( tp a, const sc_fxval& b )                                       \
 {                                                                             \
     SC_FXVAL_OBSERVER_READ_( b )                                              \

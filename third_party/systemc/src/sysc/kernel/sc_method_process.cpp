@@ -141,11 +141,6 @@ void sc_method_process::clear_trigger()
 // This virtual method disables this process and its children if requested to.
 //     descendants = indicator of whether this process' children should also
 //                   be suspended
-//
-// Notes:
-//   (1) See note 1 in the header for sc_simcontext::prepare_to_simulate (in 
-//       file sc_simcontext.cpp) for a diagram showing the state transitions 
-//       for processes.
 //------------------------------------------------------------------------------
 void sc_method_process::disable_process(
     sc_descendant_inclusion_info descendants )
@@ -162,6 +157,25 @@ void sc_method_process::disable_process(
         {
             sc_process_b* child_p = dynamic_cast<sc_process_b*>(children[child_i]);
             if ( child_p ) child_p->disable_process(descendants);
+        }
+    }
+
+    // DON'T ALLOW CORNER CASE BY DEFAULT:
+
+    if ( !sc_allow_process_control_corners )
+    {
+        switch( m_trigger_type )
+        {
+          case AND_LIST_TIMEOUT:
+          case EVENT_TIMEOUT:
+          case OR_LIST_TIMEOUT:
+          case TIMEOUT:
+            report_error( SC_ID_PROCESS_CONTROL_CORNER_CASE_,
+                          "attempt to disable a method with timeout wait" );
+            // may continue, if suppressed
+            break;
+          default:
+            break;
         }
     }
 
@@ -186,11 +200,6 @@ void sc_method_process::disable_process(
 // will be dispatched in the next delta cycle. Otherwise the state will be
 // adjusted to indicate it is no longer suspended, but no immediate execution
 // will occur.
-//
-// Notes:
-//   (1) See note 1 in the header for sc_simcontext::prepare_to_simulate (in 
-//       file sc_simcontext.cpp) for a diagram showing the state transitions 
-//       for processes.
 //------------------------------------------------------------------------------
 void sc_method_process::enable_process(
     sc_descendant_inclusion_info descendants )
@@ -292,7 +301,7 @@ void sc_method_process::kill_process(sc_descendant_inclusion_info descendants)
 // This is the object instance constructor for this class.
 //------------------------------------------------------------------------------
 sc_method_process::sc_method_process( const char* name_p,
-    bool free_host, sc_entry_func method_p,
+    bool free_host, SC_ENTRY_FUNC method_p,
     sc_process_host* host_p, const sc_spawn_options* opt_p
 ):
     sc_process_b(
@@ -363,8 +372,7 @@ sc_method_process::sc_method_process( const char* name_p,
 //------------------------------------------------------------------------------
 sc_method_process::~sc_method_process()
 {
-    // Remove from simcontext, if not spawned during simulation
-    if( m_dynamic_proc != SPAWN_SIM ) {
+    if( !dynamic() ) {
         simcontext()->remove_process(this);
     }
 }
@@ -393,6 +401,23 @@ void sc_method_process::suspend_process(
             sc_process_b* child_p = dynamic_cast<sc_process_b*>(children[child_i]);
             if ( child_p ) child_p->suspend_process(descendants);
         }
+    }
+
+    // CORNER CASE CHECKS, THE FOLLOWING ARE ERRORS:
+    //   (a) if this method has a reset_signal_is specification
+    //   (b) if this method is in synchronous reset
+
+    if ( !sc_allow_process_control_corners && m_has_reset_signal )
+    {
+        report_error(SC_ID_PROCESS_CONTROL_CORNER_CASE_,
+                     "attempt to suspend a method that has a reset signal");
+        // may continue, if suppressed
+    }
+    else if ( !sc_allow_process_control_corners && m_sticky_reset )
+    {
+        report_error(SC_ID_PROCESS_CONTROL_CORNER_CASE_,
+                     "attempt to suspend a method in synchronous reset");
+        // may continue, if suppressed
     }
 
     // SUSPEND OUR OBJECT INSTANCE:
@@ -441,6 +466,17 @@ void sc_method_process::resume_process(
         }
     }
 
+
+    // BY DEFAULT THE CORNER CASE IS AN ERROR:
+
+    if ( !sc_allow_process_control_corners && (m_state & ps_bit_disabled) &&
+         (m_state & ps_bit_suspended) )
+    {
+        m_state = m_state & ~ps_bit_suspended;
+        report_error( SC_ID_PROCESS_CONTROL_CORNER_CASE_,
+                      "call to resume() on a disabled suspended method" );
+        // may continue, if suppressed
+    }
 
     // CLEAR THE SUSPENDED BIT:
 
@@ -540,7 +576,7 @@ void sc_method_process::throw_user( const sc_throw_it_helper& helper,
 
     // IF THE SIMULATION IS NOT ACTUALLY RUNNING THIS IS AN ERROR:
 
-    if (  sc_get_curr_simcontext()->get_status() != SC_RUNNING )
+    if (  sc_get_status() != SC_RUNNING )
     {
         report_error( SC_ID_THROW_IT_WHILE_NOT_RUNNING_ );
         return;
@@ -604,12 +640,8 @@ void sc_method_process::throw_user( const sc_throw_it_helper& helper,
 // false if not.
 //
 // If the triggering process is the same process, the trigger is
-// ignored as well.
-//
-// Notes:
-//   (1) See note 1 in the header for sc_simcontext::prepare_to_simulate (in 
-//       file sc_simcontext.cpp) for a diagram showing the state transitions 
-//       for processes.
+// ignored as well, unless SC_ENABLE_IMMEDIATE_SELF_NOTIFICATIONS
+// is defined.
 //------------------------------------------------------------------------------
 bool sc_method_process::trigger_dynamic( sc_event* e )
 {
@@ -622,11 +654,13 @@ bool sc_method_process::trigger_dynamic( sc_event* e )
     //       execution, but leave the sensitivity in place.
     //   (b) If this method is already runnable can't trigger an event.
 
+#if ! defined( SC_ENABLE_IMMEDIATE_SELF_NOTIFICATIONS )
     if( SC_UNLIKELY_( sc_get_current_process_b() == this ) )
     {
         report_immediate_self_notification();
         return false;
     }
+#endif // SC_ENABLE_IMMEDIATE_SELF_NOTIFICATIONS
 
     if( is_runnable() )
         return true;

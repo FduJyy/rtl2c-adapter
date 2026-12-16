@@ -39,9 +39,7 @@
 #if !defined(sc_process_handle_h_INCLUDED)
 #define sc_process_handle_h_INCLUDED
 
-#include "sysc/kernel/sc_cmnhdr.h"
-#include "sysc/kernel/sc_object.h"
-#include "sysc/kernel/sc_process.h"
+#include "sysc/kernel/sc_module.h"
 
 #if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
 #pragma warning(push)
@@ -108,7 +106,6 @@ class SC_API sc_process_handle {
     inline void kill(
         sc_descendant_inclusion_info descendants=SC_NO_DESCENDANTS );
     inline const char* name() const;
-    inline const char* basename() const;
     inline sc_curr_proc_kind proc_kind() const;
     inline void reset(
         sc_descendant_inclusion_info descendants=SC_NO_DESCENDANTS );
@@ -149,7 +146,7 @@ class SC_API sc_process_handle {
   protected:
     static std::vector<sc_event*>  empty_event_vector;  // If m_target_p == 0.
     static std::vector<sc_object*> empty_object_vector; // If m_target_p == 0.
-    static sc_event&               non_event();         // If m_target_p == 0.
+    static sc_event                non_event;           // If m_target_p == 0.
 };
 
 inline bool operator == (
@@ -367,13 +364,6 @@ inline const char* sc_process_handle::name() const
     return  m_target_p ? m_target_p->name() : "";
 }
 
-// return the basename of this object instance's target.
-
-inline const char* sc_process_handle::basename() const
-{
-    return  m_target_p ? m_target_p->basename() : "";
-}
-
 // return the process kind for this object instance's target.
 
 inline sc_curr_proc_kind sc_process_handle::proc_kind() const
@@ -401,7 +391,7 @@ inline sc_event& sc_process_handle::reset_event() const
     else
     {
         SC_REPORT_WARNING( SC_ID_EMPTY_PROCESS_HANDLE_, "reset()");
-        return non_event();
+        return sc_process_handle::non_event;
     }
 }
 
@@ -478,7 +468,7 @@ inline sc_event& sc_process_handle::terminated_event()
     else
     {
         SC_REPORT_WARNING( SC_ID_EMPTY_PROCESS_HANDLE_, "terminated_event()");
-        return non_event();
+        return sc_process_handle::non_event;
     }
 }
 

@@ -76,7 +76,7 @@ public:
     scfx_pow10();
     ~scfx_pow10();
 
-    scfx_rep operator() ( int );
+    const scfx_rep operator() ( int );
 
 private:
 

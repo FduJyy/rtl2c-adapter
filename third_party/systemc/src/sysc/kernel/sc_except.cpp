@@ -56,12 +56,12 @@ sc_unwind_exception::clear() const
 }
 
 const char*
-sc_unwind_exception::what() const noexcept
+sc_unwind_exception::what() const throw()
 {
   return ( m_is_reset ) ? "RESET" : "KILL";
 }
 
-sc_unwind_exception::~sc_unwind_exception() noexcept
+sc_unwind_exception::~sc_unwind_exception() throw()
 {
   if( active() ) {
       // can't throw an exception, since we're already throwing

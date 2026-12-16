@@ -70,7 +70,6 @@ H_FILES += \
 	communication/sc_signal_resolved_ports.h \
 	communication/sc_signal_rv.h \
 	communication/sc_signal_rv_ports.h \
-	communication/sc_stub.h \
 	communication/sc_writer_policy.h
 
 CXX_FILES += \
@@ -87,9 +86,6 @@ CXX_FILES += \
 	communication/sc_signal_ports.cpp \
 	communication/sc_signal_resolved.cpp \
 	communication/sc_signal_resolved_ports.cpp
-
-INCDIRS += \
-  communication
 
 ## Taf!
 ## :vim:ft=automake:

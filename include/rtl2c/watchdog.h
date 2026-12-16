@@ -71,6 +71,8 @@ public:
     sc_core::sc_in<bool> rready;
     sc_core::sc_in<bool> rlast;
 
+    SC_HAS_PROCESS(AxiWatchdog);
+
     AxiWatchdog(sc_core::sc_module_name name,
                 WatchdogConfig cfg = {},
                 std::string label = "")

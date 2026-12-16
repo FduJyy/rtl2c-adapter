@@ -68,6 +68,8 @@ struct DemoTop : sc_core::sc_module {
     VecAccelWrapper accel{"accel"};
     SystemDram dram{"dram", 16384};
 
+    SC_HAS_PROCESS(DemoTop);
+
     DemoTop(sc_core::sc_module_name name, sc_core::sc_trace_file* vcd_tf)
         : sc_core::sc_module(name) {
         accel.pclk.bind(crg.clk);

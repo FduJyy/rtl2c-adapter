@@ -26,6 +26,7 @@
  NO AUTOMATIC CHANGE LOG IS GENERATED, EXPLICIT CHANGE LOG AT END OF FILE
  *****************************************************************************/
 
+
 #ifndef SC_VER_H
 #define SC_VER_H
 
@@ -53,20 +54,20 @@ extern SC_API const bool         sc_is_prerelease;
 extern SC_API const std::string  sc_version_string;
 extern SC_API const std::string  sc_copyright_string;
 
-#define SYSTEMC_3_0_2
+#define SYSTEMC_2_3_2
 
-#define SYSTEMC_VERSION       20261113
+#define SYSTEMC_VERSION       20171012
 #define SC_VERSION_ORIGINATOR "Accellera"
-#define SC_VERSION_MAJOR      3
-#define SC_VERSION_MINOR      0
-#define SC_VERSION_PATCH      3
+#define SC_VERSION_MAJOR      2
+#define SC_VERSION_MINOR      3
+#define SC_VERSION_PATCH      2
 #define SC_IS_PRERELEASE      0
 
-/// compliancy with IEEE 1666-2023 (see 8.6.5)
-#define IEEE_1666_SYSTEMC     202301L
+/// compliancy with IEEE 1666-2011 (see 8.6.5)
+#define IEEE_1666_SYSTEMC     201101L
 
 #define SC_COPYRIGHT                               \
-  "Copyright (c) 1996-2026 by all Contributors,\n" \
+  "Copyright (c) 1996-2017 by all Contributors,\n" \
   "ALL RIGHTS RESERVED\n"
 
 
@@ -129,6 +130,16 @@ extern SC_API const std::string  sc_copyright_string;
 extern const int DEBUG_SYSTEMC_CHECK_;
 #endif
 
+// SC_DISABLE_VIRTUAL_BIND
+#if defined( SC_DISABLE_VIRTUAL_BIND )
+# define SC_DISABLE_VIRTUAL_BIND_CHECK_ \
+    SC_API_DEFINED_(SC_DISABLE_VIRTUAL_BIND)
+#else
+# define SC_DISABLE_VIRTUAL_BIND_CHECK_ \
+    SC_API_UNDEFINED_(SC_DISABLE_VIRTUAL_BIND)
+#endif
+extern const int SC_DISABLE_VIRTUAL_BIND_CHECK_;
+
 // Some preprocessor switches need to be consistent between different
 // translation units of an application.  Those can't be easily checked
 // during link-time.  Instead, perform a check during run-time by
@@ -137,46 +148,37 @@ extern const int DEBUG_SYSTEMC_CHECK_;
 // Note: Template and constructor parameters are not passed as default
 //       values to avoid ODR violations in the check itself.
 
-//template // use pointers for more verbose error messages
-//<
+template // use pointers for more verbose error messages
+<
 //  const int * DebugSystemC,
-//>
-struct SC_API SC_API_VERSION_STRING
+  const int * DisableVirtualBind
+>
+struct SC_API_VERSION_STRING
 {
   SC_API_VERSION_STRING
     (
        // SC_DEFAULT_WRITER_POLICY
        sc_writer_policy default_writer_policy
-       // SC_ENABLE_COVARIANT_VIRTUAL_BASE
-    ,  bool has_covariant_virtual_base
     );
 };
 
-// co-variant return types don't mix with virtual base classes
-// (like sc_interface) on Microsoft Visual C++ compilers
-// -> keep all APIs depending on this as an opt-in for now
-#ifdef SC_ENABLE_COVARIANT_VIRTUAL_BASE
-# define SC_HAS_COVARIANT_VIRTUAL_BASE_ true
-#else
-# define SC_HAS_COVARIANT_VIRTUAL_BASE_ false
-#endif // SC_ENABLE_COVARIANT_VIRTUAL_BASE
-
 #if !defined(SC_BUILD)
 // import explicitly instantiated template
-//extern template struct SC_API SC_API_VERSION_STRING
-//<
-//>;
+SC_TPLEXTERN_ template struct SC_API SC_API_VERSION_STRING
+<
+  &SC_DISABLE_VIRTUAL_BIND_CHECK_
+>;
 
 #if !defined(SC_DISABLE_API_VERSION_CHECK)
 static
 SC_API_VERSION_STRING
-//<
+<
 //  & DEBUG_SYSTEMC_CHECK_,
-//>
+  & SC_DISABLE_VIRTUAL_BIND_CHECK_
+>
 api_version_check
 (
   SC_DEFAULT_WRITER_POLICY
-, SC_HAS_COVARIANT_VIRTUAL_BASE_
 );
 #endif // SC_DISABLE_API_VERSION_CHECK
 #endif // SC_BUILD
@@ -195,4 +197,4 @@ api_version_check
   Description of Modification:
 
  *****************************************************************************/
-#endif // SC_VER_H
+#endif

@@ -38,21 +38,24 @@ dnl ***************************************************************************
 dnl
 dnl Initialization.
 dnl
-
-AC_INIT([SystemC],[3.0.3],[http://forums.accellera.org/forum/9-systemc/],[systemc],[http://accellera.org/],[])
-
+AC_INIT([SystemC],
+        [2.3.2],
+        [http://forums.accellera.org/forum/9-systemc/],
+        [systemc],
+        [http://accellera.org/],
+)
 dnl version of the included TLM library
-TLM_PACKAGE_VERSION=2.0.6
+TLM_PACKAGE_VERSION=2.0.4
 AC_SUBST(TLM_PACKAGE_VERSION)
 
-AC_CONFIG_SRCDIR([README.md])
+AC_CONFIG_SRCDIR([NEWS])
 AC_CONFIG_AUX_DIR([config])
 AC_CONFIG_MACRO_DIR([config])
 
 dnl
 dnl Some simple checks.
 dnl
-AC_CANONICAL_TARGET
+AC_CANONICAL_SYSTEM
 AM_INIT_AUTOMAKE([1.10 tar-pax -Werror -Wno-portability no-define subdir-objects foreign])
 dnl 1.10 needed for .s file support of LIBTOOLFLAGS
 
@@ -128,20 +131,24 @@ OPT_CXXFLAGS="-O3"
 EXPLICIT_LPTHREAD="-lpthread"
 LDFLAG_RPATH="-Wl,-rpath="
 
-dnl Run assembler with pre-processor on GCC-compatible compilers
-AS_VAR_IF([GXX],[yes],[EXTRA_ASFLAGS="-xassembler-with-cpp"])
-
 dnl
 dnl Prepare architecture alias (to be refined later)
 dnl
 AS_CASE([$target],
-  [*-apple-*],        [TARGET_ARCH=macos],
+  [*-apple-*],        [TARGET_ARCH=macosx],
   [*linux*],          [TARGET_ARCH=linux],
   [*bsd*|*dragonfly*],[TARGET_ARCH=bsd],
   [*mingw*],          [TARGET_ARCH=mingw],
   [*cygwin*],         [TARGET_ARCH=cygwin],
+  [sparc-*-solaris*], [TARGET_ARCH=sparcOS5],
+  [*hpux11*],         [TARGET_ARCH=hpux11],
   dnl default
   [AC_MSG_ERROR("sorry...architecture not supported")])
+
+dnl Adjust for GCC on Solaris and HP-UX
+AS_CASE([${TARGET_ARCH}],
+  [hpux11|sparcOS5],
+    [AS_VAR_IF([GXX],[yes],[TARGET_ARCH="gcc${TARGET_ARCH}"])])
 
 dnl
 dnl Refine architecture settings
@@ -174,29 +181,55 @@ AS_CASE([${TARGET_ARCH}],
        [mingw*],[QT_ARCH="none"])
     ],
 
-  [macos],dnl
+  [macosx],dnl
     [LDFLAG_RPATH="-Wl,-rpath -Wl,"
      # check CPU architecture
      AS_CASE([${target_cpu}], dnl
        [x86_64|amd64], dnl
-         [TARGET_ARCH="${TARGET_ARCH}x64"
+         [TARGET_ARCH="${TARGET_ARCH}64"
           CPU_ARCH="x86_64"
           QT_ARCH="x86_64"],
-       [aarch64|arm64], dnl
-         [TARGET_ARCH="${TARGET_ARCH}arm64"
-          CPU_ARCH="arm64"
-          QT_ARCH="aarch64"],
        [x*86|i*86], dnl
          [CPU_ARCH="i386"
           QT_ARCH="iX86"],
+       [powerpc64], dnl
+         [TARGET_ARCH="${TARGET_ARCH}ppc64"
+          CPU_ARCH="ppc64"
+          QT_ARCH="pthreads"],
+       [powerpc], dnl
+         [TARGET_ARCH="${TARGET_ARCH}ppc"
+          CPU_ARCH="ppc"
+          QT_ARCH="powerpc-apple-macosx"],
        [AC_MSG_ERROR("sorry...architecture not supported")])
 
      # check compiler
      AS_VAR_IF([GXX],[yes],dnl
        [EXTRA_CXXFLAGS="${EXTRA_CXXFLAGS} -arch ${CPU_ARCH}"
-        EXTRA_ASFLAGS="${EXTRA_ASFLAGS} -arch ${CPU_ARCH}"],
+        EXTRA_ASFLAGS="${EXTRA_ASFLAGS} -arch ${CPU_ARCH} -x assembler"],
        [AC_MSG_ERROR("sorry...compiler not supported")])
-    ]
+    ],
+
+  [gcchpux11],dnl
+    [QT_ARCH="hppa"],
+  [hpux11],dnl
+    [QT_ARCH="hppa"
+     AS_VAR_IF([CXX_COMP],[aCC], dnl
+       [EXTRA_CXXFLAGS="-AA -ext +DA2.0 +DS2.0"
+        EXTRA_CFLAGS="-Wa,-w36"
+        OPT_CXXFLAGS="+O1"
+        : ${CCAS=/usr/ccs/bin/as}],
+       [AC_MSG_ERROR("sorry...compiler not supported")])],
+
+  [gccsparcOS5],dnl
+    [QT_ARCH="sparc-os2"
+     LDFLAG_RPATH="-Wl,-R"],
+  [sparcOS5],dnl
+    [QT_ARCH="sparc-os2"
+     LDFLAG_RPATH="-Wl,-R"
+     AS_VAR_IF([CXX_COMP],[CC], dnl
+       [EXTRA_CXXFLAGS=""
+        EXTRA_CFLAGS=""],
+       [AC_MSG_ERROR("sorry...compiler not supported")])]
 ) dnl AS_CASE([$TARGET_ARCH])
 
 dnl include EXTRA_CXXFLAGS in EXTRA_(C|AS)FLAGS by default
@@ -215,6 +248,7 @@ dnl check for pthreads compiler flags.
 dnl
 AX_PTHREAD
 
+
 dnl
 dnl Libtool setup
 dnl
@@ -226,7 +260,7 @@ dnl    detect C++ library dependencies, esp. for cross-compilation
 CXXFLAGS_USER="${CXXFLAGS}"
 CXXFLAGS="${EXTRA_CXXFLAGS} ${CXXFLAGS}"
 dnl
-LT_INIT
+AC_PROG_LIBTOOL
 dnl  - restore user-given CXXFLAGS
 CXXFLAGS="${CXXFLAGS_USER}"
 
@@ -351,18 +385,31 @@ AM_CONDITIONAL([WANT_OPTIMIZE], [test x$enable_optimize = xyes])
 AC_MSG_RESULT($enable_optimize)
 
 dnl
-dnl use std::thread for SystemC processes
+dnl async_request_update support
 dnl
-AC_MSG_CHECKING([whether to use C++ std::thread for SystemC processes])
-AC_ARG_ENABLE([std-threads],
-  AS_HELP_STRING([--enable-std-threads],
-                 [use C++ std::thread for SystemC processes]),
+AC_MSG_CHECKING([whether to add support for asynchronous update requests])
+support_async_updates=no
+AS_IF([test x$ax_pthread_ok = xyes],[support_async_updates=pthread],
+      [test x$ax_pthread_ok = xno], [AS_CASE(["${TARGET_ARCH}"], dnl
+           dnl no pthreads needed on MSVC/MinGW
+           [mingw*|msvc*],[support_async_updates=native])])
+AC_ARG_ENABLE([async-updates],
+  AS_HELP_STRING([--disable-async-updates],
+                 [disable request_async_update support]),
   [AS_CASE(["${enableval}"],dnl
-    [yes],[enable_pthreads=no],dnl
-    [no],[],dnl
-    [AC_MSG_ERROR([bad value ${enableval} for --enable-pthreads])])],
-  [enable_std_threads=no])
-
+    [yes],[AS_IF([test $support_async_updates = no],dnl
+            [AC_MSG_WARN([no native/pthread support found, disabled])
+             enable_async_updates=no
+             support_async_updates=disabled])],
+    [no], [support_async_updates=disabled],
+    [AC_MSG_ERROR([bad value ${enableval} for --enable-async-updates])])],
+  [AS_IF([test ${support_async_updates} != no],
+      [enable_async_updates=yes],
+      [enable_async_updates=no])]dnl
+)
+AM_CONDITIONAL([DISABLE_ASYNC_UPDATES],
+               [test x"$enable_async_updates" = xno])
+AC_MSG_RESULT($enable_async_updates)
 
 dnl
 dnl use pthreads for SystemC processes
@@ -375,8 +422,7 @@ AC_ARG_ENABLE([pthreads],
     [yes],dnl
       [AS_IF([test x"$ax_pthread_ok" = xyes],[QT_ARCH=pthreads],
         [enable_pthreads=no
-         AC_MSG_WARN([no pthread support found, ignore --enable-pthreads])],
-        [enable_std_threads=no]
+         AC_MSG_WARN([no pthread support found, ignore --enable-pthreads])]
       )],
     [no],[],
     [AC_MSG_ERROR([bad value ${enableval} for --enable-pthreads])])],
@@ -396,16 +442,34 @@ AS_IF([test x"$QT_ARCH" = xpthreads -a x"$enable_pthreads" = xno],[dnl
     [AC_MSG_ERROR([pthread processes required on target architecture ${target}])])dnl
 ])
 
-AM_CONDITIONAL([WANT_STD_THREADS_THREADS],dnl
-     [test x"$enable_std_threads" = xyes])
 AM_CONDITIONAL([WANT_PTHREADS_THREADS],dnl
      [test x"$enable_pthreads" = xyes])
 AM_CONDITIONAL([WANT_QT_THREADS],dnl
-     [test x"$enable_std_threads" = xno -a x"$enable_pthreads" = xno -a x"$QT_ARCH" != xnone ])
+     [test x"$enable_pthreads" = xno -a x"$QT_ARCH" != xnone ])
 
 AM_CONDITIONAL([USES_PTHREADS_LIB],dnl
-  [test x"$enable_pthreads" = xyes])
+  [test x"$enable_pthreads" = xyes -o x"$support_async_updates" = xpthread ])
 AC_MSG_RESULT($enable_pthreads)
+
+dnl
+dnl enable simulation phase callbacks (experimental)
+dnl
+AC_MSG_CHECKING([whether to enable simulation phase callbacks (experimental)])
+AC_ARG_ENABLE([phase-callbacks],
+  [AS_HELP_STRING([--enable-phase-callbacks],
+                  [enable simulation phase callbacks (experimental)
+                   @<:@yes|tracing|no(=default)@:>@])],
+  [AS_CASE(["${enableval}"],dnl
+    [yes],       [enable_phase_callbacks=yes],
+    [tracing],   [enable_phase_callbacks=tracing],
+    [no|default],[enable_phase_callbacks=no],
+    [AC_MSG_ERROR([bad value ${enableval} for --enable-phase-callbacks])])],
+  [enable_phase_callbacks=no])
+AM_CONDITIONAL([ENABLE_CALLBACKS],dnl
+               [test x"$enable_phase_callbacks" = xyes])
+AM_CONDITIONAL([ENABLE_CALLBACKS_TRACING],dnl
+               [test x"$enable_phase_callbacks" = xtracing])
+AC_MSG_RESULT($enable_phase_callbacks)
 
 dnl
 dnl enable VCD scopes
@@ -430,10 +494,14 @@ dnl
 AM_CONDITIONAL([QT_ARCH_X86], [ test "${QT_ARCH}" = "iX86" ])
 AM_CONDITIONAL([QT_ARCH_AARCH64], [ test "${QT_ARCH}" = "aarch64" ])
 AM_CONDITIONAL([QT_ARCH_X86_64], [ test "${QT_ARCH}" = "x86_64" ])
+AM_CONDITIONAL([QT_ARCH_POWERPC_MACOSX], [ test "${QT_ARCH}" = "powerpc-apple-macosx" ])
+AM_CONDITIONAL([QT_ARCH_SPARC], [ test "${QT_ARCH}" = "sparc-os2" ])
+AM_CONDITIONAL([QT_ARCH_HPPA], [ test "${QT_ARCH}" = "hppa" ])
 
 dnl
 dnl pkg-config setup
 dnl
+LIBCONFIG_DEFINES=
 PKGCONFIG_DEFINES=
 PKGCONFIG_CFLAGS=
 PKGCONFIG_LDPRIV=
@@ -451,10 +519,24 @@ dnl check for additional (header+lib) compiler flags
 dnl
 # AC_CHECK_DEFINE([DEBUG_SYSTEMC],
 #   [PKGCONFIG_DEFINES="${PKGCONFIG_DEFINES} -DDEBUG_SYSTEMC"])
+AC_CHECK_DEFINE([SC_DISABLE_VIRTUAL_BIND],dnl
+  [PKGCONFIG_DEFINES="${PKGCONFIG_DEFINES} -DSC_DISABLE_VIRTUAL_BIND"
+   sysc_non_1666=yes])
+
+dnl
+dnl check for additional library compiler flags (documentation only)
+dnl
+AC_CHECK_DEFINE([SC_ENABLE_IMMEDIATE_SELF_NOTIFICATION],dnl
+  [LIBCONFIG_DEFINES="${LIBCONFIG_DEFINES} -DSC_ENABLE_IMMEDIATE_SELF_NOTIFICATION"
+   sysc_non_1666=yes])
+AC_CHECK_DEFINE([SC_ENABLE_EARLY_MAXTIME_CREATION],dnl
+  [LIBCONFIG_DEFINES="${LIBCONFIG_DEFINES} -DSC_ENABLE_EARLY_MAXTIME_CREATION"
+   sysc_non_1666=yes])
 
 dnl
 dnl Substitution variables.
 dnl
+AC_SUBST(LIBCONFIG_DEFINES)
 AC_SUBST(PKGCONFIG_DEFINES)
 AC_SUBST(PKGCONFIG_CFLAGS)
 AC_SUBST(PKGCONFIG_LDPRIV)
@@ -473,12 +555,13 @@ AC_SUBST(QT_ARCH)
 dnl
 dnl Create the Makefiles.
 dnl
-AC_CONFIG_FILES([
+AC_OUTPUT(
  Makefile 
  src/Makefile 
  src/systemc.pc
  src/tlm.pc
  src/sysc/Makefile 
+ src/sysc/packages/boost/Makefile 
  src/sysc/packages/qt/Makefile 
  src/tlm_core/Makefile
  src/tlm_utils/Makefile
@@ -489,12 +572,17 @@ AC_CONFIG_FILES([
  docs/Makefile
  docs/sysc/doxygen/Doxyfile
  docs/tlm/doxygen/Doxyfile
-])
-AC_OUTPUT
+)
 
 dnl
 dnl print configuration summary
 dnl
+
+dnl invert "async_updates" setting for output
+AS_VAR_IF([enable_async_updates],[yes],dnl
+          [disable_async_updates=no],dnl
+          [disable_async_updates=yes
+           sysc_non_1666=yes])
 
 AS_IF([test -z "${WANT_QT_THREADS_TRUE}"],[sysc_coroutine="QuickThreads"],
       [test -z "${WANT_PTHREADS_THREADS_TRUE}"],[sysc_coroutine="Pthreads"],
@@ -525,11 +613,14 @@ AS_IF([test -n "${sysc_flags}"],dnl
 [sysc_flags="${as_nl} User-provided command-line flags :${as_nl}${sysc_flags}"])
 
 dnl prepare printing of additional settings
-AS_IF([test -n "${PKGCONFIG_DEFINES}"],[dnl
+AS_IF([test -n "${PKGCONFIG_DEFINES}" -o -n "${LIBCONFIG_DEFINES}"],[dnl
 sysc_additional="${as_nl} Detected additional settings:"
 AS_IF([test -n "${PKGCONFIG_DEFINES}"],dnl
   [AS_VAR_APPEND([sysc_additional],dnl
                  ["${as_nl}    ${PKGCONFIG_DEFINES}"])])
+AS_IF([test -n "${LIBCONFIG_DEFINES}"],dnl
+  [AS_VAR_APPEND([sysc_additional],dnl
+                 ["${as_nl}    ${LIBCONFIG_DEFINES}"])])
 AS_VAR_APPEND([sysc_additional],["${as_nl}"])dnl
 ]) dnl additional settings
 
@@ -571,13 +662,15 @@ Configuration summary of $PACKAGE_STRING for $target
    Include debugging symbols      : $enable_debug
    Coroutine package for processes: $sysc_coroutine
    Enable VCD scopes by default   : $enable_vcd_scopes
+   Disable async_request_update   : $disable_async_updates
+   Phase callbacks (experimental) : $enable_phase_callbacks
  ${sysc_additional}
 ---------------------------------------------------------------------
 EOF
 AS_IF([${sysc_non_1666+:} false],[dnl
 cat <<EOF | tee -a config.log
 WARNING: The selected SystemC library configuration is non-conforming
-         to IEEE Std. 1666-2022. See INSTALL.
+         to IEEE Std. 1666-2011. See INSTALL.
 ---------------------------------------------------------------------
 EOF])
 

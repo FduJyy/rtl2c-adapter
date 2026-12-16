@@ -95,42 +95,42 @@ SC_API void next_trigger( const sc_time&, const sc_event&, sc_simcontext* );
 SC_API void next_trigger( const sc_time&, const sc_event_or_list&, sc_simcontext* );
 SC_API void next_trigger( const sc_time&, const sc_event_and_list&, sc_simcontext* );
 
-class sc_invoke_method;
+struct sc_invoke_method; 
 //==============================================================================
 // sc_method_process -
 //
 //==============================================================================
 class sc_method_process : public sc_process_b {
+    friend struct sc_invoke_method; 
     friend void sc_method_cor_fn( void* );
     friend void sc_cmethod_cor_fn( void* );
     friend void sc_set_stack_size( sc_method_handle, std::size_t );
     friend class sc_event;
-    friend class sc_invoke_method;
     friend class sc_module;
     friend class sc_process_table;
     friend class sc_process_handle;
     friend class sc_simcontext;
     friend class sc_runnable;
 
-    friend SC_API void next_trigger( sc_simcontext* );
-    friend SC_API void next_trigger( const sc_event&,
+    friend void next_trigger( sc_simcontext* );
+    friend void next_trigger( const sc_event&,
                   sc_simcontext* );
-    friend SC_API void next_trigger( const sc_event_or_list&,
+    friend void next_trigger( const sc_event_or_list&,
                   sc_simcontext* );
-    friend SC_API void next_trigger( const sc_event_and_list&,
+    friend void next_trigger( const sc_event_and_list&,
                   sc_simcontext* );
-    friend SC_API void next_trigger( const sc_time&,
+    friend void next_trigger( const sc_time&,
                   sc_simcontext* );
-    friend SC_API void next_trigger( const sc_time&, const sc_event&,
+    friend void next_trigger( const sc_time&, const sc_event&,
                   sc_simcontext* );
-    friend SC_API void next_trigger( const sc_time&, const sc_event_or_list&,
+    friend void next_trigger( const sc_time&, const sc_event_or_list&,
                   sc_simcontext* );
-    friend SC_API void next_trigger( const sc_time&, const sc_event_and_list&,
+    friend void next_trigger( const sc_time&, const sc_event_and_list&,
                   sc_simcontext* );
 
   public:
     sc_method_process( const char* name_p, bool free_host,
-        sc_entry_func method_p, sc_process_host* host_p,
+        SC_ENTRY_FUNC method_p, sc_process_host* host_p, 
         const sc_spawn_options* opt_p );
 
     virtual const char* kind() const
@@ -331,12 +331,10 @@ inline bool sc_method_process::run_process()
 //   (3) The process is expecting a static trigger, 
 //       dynamic event waits take priority.
 //
-// Notes:
-//   (1) See note 1 in the header for sc_simcontext::prepare_to_simulate (in 
-//       file sc_simcontext.cpp) for a diagram showing the state transitions 
-//       for processes.
-//   (2) If the triggering process is the same process, the trigger is
-//       ignored as well.
+//
+// If the triggering process is the same process, the trigger is
+// ignored as well, unless SC_ENABLE_IMMEDIATE_SELF_NOTIFICATIONS
+// is defined.
 //------------------------------------------------------------------------------
 inline
 void
@@ -346,11 +344,13 @@ sc_method_process::trigger_static()
           m_trigger_type != STATIC )
         return;
 
+#if ! defined( SC_ENABLE_IMMEDIATE_SELF_NOTIFICATIONS )
     if( SC_UNLIKELY_( sc_get_current_process_b() == this ) )
     {
         report_immediate_self_notification();
         return;
     }
+#endif // SC_ENABLE_IMMEDIATE_SELF_NOTIFICATIONS
 
     // If we get here then the method is has satisfied its wait, if its 
     // suspended mark its state as ready to run. If its not suspended then 

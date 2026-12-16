@@ -29,14 +29,14 @@
 #ifndef SC_HOST_MUTEX_H_INCLUDED_
 #define SC_HOST_MUTEX_H_INCLUDED_
 
+#ifndef SC_INCLUDE_WINDOWS_H
+#  define SC_INCLUDE_WINDOWS_H // include Windows.h, if needed
+#endif
 #include "sysc/kernel/sc_cmnhdr.h"
 #include "sysc/communication/sc_mutex_if.h"
 
-#include <mutex>
-
-#if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
-# pragma warning(push)
-# pragma warning(disable: 4251) // DLL import for std::mutex
+#if !defined(WIN32) && !defined(_WIN32) // use pthread mutex
+# include <pthread.h>
 #endif
 
 namespace sc_core {
@@ -49,37 +49,70 @@ namespace sc_core {
 
 class SC_API sc_host_mutex : public sc_mutex_if
 {
+#if defined(WIN32) || defined(_WIN32) // use CRITICAL_SECTION on Windows
+
+    typedef CRITICAL_SECTION underlying_type;
+
+    void do_init()    { InitializeCriticalSection( &m_mtx ); }
+    void do_lock()    { EnterCriticalSection( &m_mtx ); }
+    bool do_trylock() { return ( TryEnterCriticalSection( &m_mtx ) != 0 ); }
+    void do_unlock()  { LeaveCriticalSection( &m_mtx ); }
+    void do_destroy() { DeleteCriticalSection( &m_mtx ); }
+
+#else // use pthread mutex
+
+# if defined(__hpux)
+#   define SC_PTHREAD_NULL_ cma_c_null
+# else // !defined(__hpux)
+#   define SC_PTHREAD_NULL_ NULL
+# endif
+
+    typedef pthread_mutex_t underlying_type;
+
+    void do_init()    { pthread_mutex_init( &m_mtx, SC_PTHREAD_NULL_ ); }
+    void do_lock()    { pthread_mutex_lock( &m_mtx ); }
+# ifdef _XOPEN_SOURCE
+    bool do_trylock() { return ( pthread_mutex_trylock( &m_mtx ) == 0 ); }
+# else
+    bool do_trylock() { return /* not supported */ false; }
+# endif
+    void do_unlock()  { pthread_mutex_unlock( &m_mtx ); }
+    void do_destroy() { pthread_mutex_destroy( &m_mtx ); }
+
+# undef SC_PTHREAD_NULL_
+
+#endif // platform-specific implementation
+
 public:
 
     // constructors and destructor
 
-    sc_host_mutex() = default;
-    virtual ~sc_host_mutex() = default;
+    sc_host_mutex() : m_mtx()
+      { do_init(); }
+    virtual ~sc_host_mutex()
+      { do_destroy(); }
+
 
     // interface methods
 
     // blocks until mutex could be locked
     virtual int lock()
-      { m_mtx.lock(); return 0; }
+      { do_lock(); return 0; }
 
     // returns -1 if mutex could not be locked
     virtual int trylock()
-      { return m_mtx.try_lock() ? 0 : -1; }
+      { return do_trylock() ? 0 : -1; }
 
     // should return -1 if mutex was not locked by caller,
     // but is not yet able to check this
     virtual int unlock()
-      { m_mtx.unlock(); return 0; }
+      { do_unlock(); return 0; }
 
 private:
-    std::mutex m_mtx;
+    underlying_type m_mtx;
 };
 
 } // namespace sc_core
-
-#if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
-# pragma warning(pop)
-#endif
 
 /*****************************************************************************
 

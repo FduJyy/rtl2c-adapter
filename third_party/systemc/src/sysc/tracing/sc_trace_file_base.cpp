@@ -43,7 +43,10 @@
 #include "sysc/tracing/sc_trace_file_base.h"
 #include "sysc/kernel/sc_simcontext.h"
 #include "sysc/kernel/sc_simcontext_int.h"
-#include "sysc/kernel/sc_object_int.h"
+
+#if SC_TRACING_PHASE_CALLBACKS_
+#  include "sysc/kernel/sc_object_int.h"
+#endif
 
 #ifndef UINT64_C
 #if defined(_WIN32) && !defined(__MINGW32__)
@@ -60,6 +63,9 @@ bool sc_trace_file_base::tracing_initialized_ = false;
 
 sc_trace_file_base::sc_trace_file_base( const char* name, const char* extension )
   : sc_trace_file()
+#if SC_TRACING_PHASE_CALLBACKS_
+  , sc_object( sc_gen_unique_name("$$$$kernel_tracefile$$$$") )
+#endif
   , fp(0)
   , trace_unit_fs()
   , kernel_unit_fs()
@@ -77,23 +83,29 @@ sc_trace_file_base::sc_trace_file_base( const char* name, const char* extension 
         ss.str().swap( filename_ );
     }
 
-    sc_register_stage_callback( *this, SC_PRE_TIMESTEP );
+#if SC_TRACING_PHASE_CALLBACKS_ == 1
+    // remove from hierarchy
+    sc_object::detach();
+    // register regular (non-delta) callbacks
+    sc_object::register_simulation_phase_callback( SC_BEFORE_TIMESTEP );
+#else // explicitly register with simcontext
+    sc_get_curr_simcontext()->add_trace_file( this );
+#endif
 }
 
 sc_trace_file_base::~sc_trace_file_base()
 {
-    if( !is_initialized() )
-        SC_REPORT_WARNING( SC_ID_TRACING_CLOSE_EMPTY_FILE_, filename() );
-
     if( fp )
         fclose(fp);
 
+#if SC_TRACING_PHASE_CALLBACKS_ == 0
     // unregister from simcontext
-    sc_unregister_stage_callback( *this, SC_PRE_TIMESTEP | SC_POST_UPDATE );
+    sc_get_curr_simcontext()->remove_trace_file( this );
+#endif
 }
 
 /*****************************************************************************/
-// stage-callback-based trigger
+// simulation phase callback based trigger
 //
 //  The tracing updates are triggered
 //    (- at the end of the initialization phase [disabled for now])
@@ -101,21 +113,16 @@ sc_trace_file_base::~sc_trace_file_base()
 //    - before returning to sc_start (via sc_pause() or sc_stop())
 //    - after an update phase (if delta cycles need to be traced)
 //
-
+#if SC_TRACING_PHASE_CALLBACKS_
 void
-sc_trace_file_base::stage_callback(const sc_stage & stage)
+sc_trace_file_base::simulation_phase_callback()
 {
     // delta cycle is traced at the end of an update phase
-    cycle( sc_get_curr_simcontext()->get_stage() == SC_POST_UPDATE );
+    cycle( simcontext()->get_status() == SC_END_OF_UPDATE );
 }
-
+#endif // SC_TRACING_PHASE_CALLBACKS_
 
 /*****************************************************************************/
-
-bool sc_trace_file_base::is_initialized() const
-{
-    return initialized_;
-}
 
 bool
 sc_trace_file_base::initialize()
@@ -174,11 +181,13 @@ void
 sc_trace_file_base::delta_cycles( bool flag )
 {
     trace_delta_cycles_ = flag;
+#if SC_TRACING_PHASE_CALLBACKS_
     if( trace_delta_cycles_ ) {
-        sc_register_stage_callback( *this, SC_POST_UPDATE );
+        sc_object::register_simulation_phase_callback( SC_END_OF_UPDATE );
     } else {
-        sc_unregister_stage_callback( *this, SC_POST_UPDATE );
+        sc_object::unregister_simulation_phase_callback( SC_END_OF_UPDATE );
     }
+#endif
 }
 
 void
@@ -278,8 +287,7 @@ sc_trace_file_base::unit_to_fs(sc_time_unit tu)
         case SC_MS: return UINT64_C(1000000000000);
         case SC_SEC:return UINT64_C(1000000000000000);
         default:
-            SC_REPORT_ERROR( SC_ID_TRACING_INVALID_TIMESCALE_UNIT_,
-                             "unknown unit value" );
+            sc_assert(0);
             return 0;
     }
 }
@@ -307,14 +315,8 @@ sc_trace_file_base::fs_unit_to_str(sc_trace_file_base::unit_type tu)
         case UINT64_C(1000000000000000): return "1 sec";
         case UINT64_C(10000000000000000): return "10 sec";
         case UINT64_C(100000000000000000): return "100 sec";
-        default: /* fail below */ (void)0;
+        default: sc_assert(0); return "";
     }
-
-    std::stringstream ss;
-    ss << "not a power of ten: " << tu << " fs";
-    SC_REPORT_ERROR( SC_ID_TRACING_INVALID_TIMESCALE_UNIT_,
-                     ss.str().c_str() );
-    return "";
 }
 
 // obtain formatted time string

@@ -31,7 +31,7 @@
 #define SC_COR_QT_H
 
 
-#if !defined(_WIN32) && !defined(WIN32) && !defined(WIN64)  && !defined(SC_USE_PTHREADS) && !defined(SC_USE_STD_THREADS)
+#if !defined(_WIN32) && !defined(WIN32) && !defined(WIN64)  && !defined(SC_USE_PTHREADS)
 
 #include "sysc/kernel/sc_cor.h"
 #include "sysc/packages/qt/qt.h"
@@ -48,30 +48,35 @@ typedef sc_cor_pkg_qt sc_cor_pkg_t;
 // ----------------------------------------------------------------------------
 
 class sc_cor_qt
-  : public sc_cor
+: public sc_cor
 {
 public:
 
     // constructor
-    sc_cor_qt() = default;
-    sc_cor_qt( const sc_cor_qt& ) = delete;
-    sc_cor_qt& operator = ( const sc_cor_qt& ) = delete;
+    sc_cor_qt()
+	: m_stack_size( 0 ), m_stack( 0 ), m_sp( 0 ), m_pkg( 0 )
+	{}
 
     // destructor
-    virtual ~sc_cor_qt();
+    virtual ~sc_cor_qt()
+        { delete[] (char*) m_stack; }
 
     // switch stack protection on/off
     virtual void stack_protect( bool enable );
 
 public:
-    std::size_t    m_stack_size = 0U;      // stack size
-    void*          m_stack = nullptr;      // stack
-    qt_t*          m_sp = nullptr;         // stack pointer
-    void*          m_fake_stack = nullptr; // used by Asan
 
-    sc_cor_pkg_qt* m_pkg = nullptr;    // the creating coroutine package
+    std::size_t    m_stack_size;  // stack size
+    void*          m_stack;       // stack
+    qt_t*          m_sp;          // stack pointer
+
+    sc_cor_pkg_qt* m_pkg;         // the creating coroutine package
 
 private:
+
+    // disabled
+    sc_cor_qt( const sc_cor_qt& );
+    sc_cor_qt& operator = ( const sc_cor_qt& );
 };
 
 
@@ -82,12 +87,12 @@ private:
 // ----------------------------------------------------------------------------
 
 class sc_cor_pkg_qt
-  : public sc_cor_pkg
+: public sc_cor_pkg
 {
 public:
 
     // constructor
-    explicit sc_cor_pkg_qt( sc_simcontext* simc );
+    sc_cor_pkg_qt( sc_simcontext* simc );
 
     // destructor
     virtual ~sc_cor_pkg_qt();
@@ -104,14 +109,12 @@ public:
     // get the main coroutine
     virtual sc_cor* get_main();
 
-    // set the current coroutine (internal helper)
-    inline sc_cor_qt* set_current( sc_cor_qt* );
+private:
+
+    static int instance_count;
 
 private:
-    sc_cor_qt  m_main_cor; // main coroutine
-    sc_cor_qt* m_curr_cor; // current coroutine
 
-private:
     // disabled
     sc_cor_pkg_qt();
     sc_cor_pkg_qt( const sc_cor_pkg_qt& );

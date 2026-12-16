@@ -133,6 +133,8 @@ public:
 
     static constexpr uint32_t kMaxBeats = 32;
 
+    SC_HAS_PROCESS(Vvec_accel);
+
     explicit Vvec_accel(sc_core::sc_module_name name) : sc_core::sc_module(name) {
         m_bias_sram.fill(0);
 

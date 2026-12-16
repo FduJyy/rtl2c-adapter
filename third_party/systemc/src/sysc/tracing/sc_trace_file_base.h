@@ -42,7 +42,14 @@
 
 #include <cstdio>
 
-#  include "sysc/kernel/sc_stage_callback_if.h"
+// use callback-based tracing implementation
+#if defined( SC_ENABLE_SIMULATION_PHASE_CALLBACKS_TRACING )
+#  define SC_TRACING_PHASE_CALLBACKS_ 1
+#  include "sysc/kernel/sc_object.h"
+#else
+#  define SC_TRACING_PHASE_CALLBACKS_ 0
+#endif
+
 #include "sysc/tracing/sc_trace.h"
 #include "sysc/tracing/sc_tracing_ids.h"
 
@@ -56,7 +63,9 @@ namespace sc_core {
 // shared implementation of trace files
 class SC_API sc_trace_file_base
   : public sc_trace_file
-  , private sc_stage_callback_if // to be used as callback target
+#if SC_TRACING_PHASE_CALLBACKS_
+  , private sc_object // to be used as callback target
+#endif
 {
 public:
     typedef sc_time::value_type  unit_type;
@@ -76,9 +85,7 @@ public:
 protected:
     sc_trace_file_base( const char* name, const char* extension );
 
-    // returns true, if trace file is already initialized
-    bool is_initialized() const;
-    // returns true, iff initialization has been performed in this call
+    // returns true, iff initialization has been performed
     bool initialize();
     // ensure that file has been opened (needed for early write_comment())
     void open_fp();
@@ -105,8 +112,10 @@ protected:
 
     static std::string fs_unit_to_str(sc_trace_file_base::unit_type tu);
 
+#if SC_TRACING_PHASE_CALLBACKS_
 private:
-    virtual void stage_callback(const sc_stage & stage);
+    virtual void simulation_phase_callback();
+#endif // SC_TRACING_PHASE_CALLBACKS_
 
 protected:
     FILE* fp;                          // pointer to the trace file

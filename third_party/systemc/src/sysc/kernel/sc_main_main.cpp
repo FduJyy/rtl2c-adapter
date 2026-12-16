@@ -31,7 +31,6 @@
 #include "sysc/kernel/sc_cmnhdr.h"
 #include "sysc/kernel/sc_externs.h"
 #include "sysc/kernel/sc_except.h"
-#include "sysc/kernel/sc_simcontext.h"
 #include "sysc/kernel/sc_ver.h"
 #include "sysc/utils/sc_report.h"
 #include "sysc/utils/sc_report_handler.h"
@@ -46,19 +45,19 @@ namespace sc_core {
 
 extern void pln();
 
-static int    argc_orig;  // Original argc value passed to sc_elab_and_sim.
-static char** argv_orig;  // Original argv value passed to sc_elab_and_sim.
+static int    argc_copy;	// Copy of argc value passed to sc_elab_and_sim.
+static char** argv_copy;	// Copy of argv value passed to sc_elab_and_sim.
 
 bool sc_in_action = false;
 
 int sc_argc()
 {
-    return argc_orig;
+    return argc_copy;
 }
 
 const char* const* sc_argv()
 {
-    return argv_orig;
+    return argv_copy;
 }
 
 
@@ -66,16 +65,16 @@ int
 sc_elab_and_sim( int argc, char* argv[] )
 {
     int status = 1;
-    argc_orig = argc;
-    argv_orig = argv;
+    argc_copy = argc;
+    argv_copy = argv;
 
     // Copy argv into a new structure to prevent sc_main from modifying the
     // result returned from sc_argv.
-    std::vector<char*> argv_copy(argc + 1, static_cast<char*>(NULL));
+    std::vector<char*> argv_call(argc + 1, static_cast<char*>(NULL));
     for ( int i = 0; i < argc; ++i ) {
         std::size_t size = std::strlen(argv[i]) + 1;
-        argv_copy[i] = new char[size];
-        std::copy(argv[i], argv[i] + size, argv_copy[i]);
+        argv_call[i] = new char[size];
+        std::copy(argv[i], argv[i] + size, argv_call[i]);
     }
 
     try
@@ -85,8 +84,6 @@ sc_elab_and_sim( int argc, char* argv[] )
         // Perform initialization here
         sc_in_action = true;
 
-        // copy array of pointers to keep allocated pointers for later release
-        std::vector<char*> argv_call = argv_copy;
         status = sc_main( argc, &argv_call[0] );
 
         // Perform cleanup here
@@ -108,7 +105,7 @@ sc_elab_and_sim( int argc, char* argv[] )
     }
 
     for ( int i = 0; i < argc; ++i ) {
-        delete[] argv_copy[i];
+        delete[] argv_call[i];
     }
 
     // IF DEPRECATION WARNINGS WERE ISSUED TELL THE USER HOW TO TURN THEM OFF
@@ -132,16 +129,6 @@ sc_elab_and_sim( int argc, char* argv[] )
         SC_REPORT_INFO( SC_ID_IEEE_1666_DEPRECATION_, ss.str().c_str() );
     }
 
-#if 0 // this needs work - there are issues with threads being released after sc_main_main
-      // has returned. For example, attempts to call sc_simcontext::remove_process() after
-      // the sc_simcontext object has been removed.
-
-#   ifdef PURIFY
-        sc_get_curr_simcontext()->clean();
-#   else
-        delete sc_get_curr_simcontext();
-#   endif
-#endif
     return status;
 }
 

@@ -21,13 +21,6 @@
 
 #include "tlm_utils/multi_socket_bases.h"
 
-#if defined(__clang__) || \
-   (defined(__GNUC__) && ((__GNUC__ * 1000 + __GNUC_MINOR__) >= 4006))
-// ignore warning about deliberately hidden "bind()" overloads
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Woverloaded-virtual"
-#endif
-
 namespace tlm_utils {
 
 /*
@@ -230,10 +223,9 @@ public:
     std::map<unsigned int, tlm::tlm_bw_transport_if<TYPES>*>&  multi_binds=get_hierarch_bind()->get_multi_binds();
 
     // complete binding only if there has been a real bind
-    bool locally_unbound = (binders.size() == 1 && m_export_callback_created);
+    bool unbound = (binders.size() == 1 && m_export_callback_created);
     // no call to get_base_interface has consumed the export - ignore
-    if (locally_unbound && !m_hierarch_bind)
-        return;
+    if (unbound) return;
 
     // iterate over all binders
     for (unsigned int i=0; i<binders.size(); i++) {
@@ -333,10 +325,4 @@ public:
 };
 
 } // namespace tlm_utils
-
-#if defined(__clang__) || \
-   (defined(__GNUC__) && ((__GNUC__ * 1000 + __GNUC_MINOR__) >= 4006))
-#pragma GCC diagnostic pop
-#endif
-
 #endif // TLM_UTILS_MULTI_PASSTHROUGH_TARGET_SOCKET_H_INCLUDED_

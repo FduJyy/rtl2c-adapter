@@ -18,6 +18,8 @@ public:
     sc_core::sc_signal<bool> resetn;
     sc_core::sc_signal<bool> reset;
 
+    SC_HAS_PROCESS(ClockResetGen);
+
     ClockResetGen(sc_core::sc_module_name name,
                   sc_core::sc_time period = sc_core::sc_time(10, sc_core::SC_NS),
                   uint32_t initial_reset_cycles = 4)
@@ -91,6 +93,8 @@ class ResetInverter : public sc_core::sc_module {
 public:
     sc_core::sc_in<bool> reset_in;
     sc_core::sc_out<bool> resetn_out;
+
+    SC_HAS_PROCESS(ResetInverter);
 
     explicit ResetInverter(sc_core::sc_module_name name)
         : sc_core::sc_module(name),

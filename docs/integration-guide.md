@@ -11,9 +11,9 @@
 在写代码前，先确认以下两件事：
 
 ### 1.1 确认模型交付形式与 SystemC ABI
-- **源码形式（推荐，如 `Vmy_ip.h` + `Vmy_ip*.cpp`）**：直接纳入本仓库 CMake，与内嵌的 SystemC `3.0.3` 使用同一套编译器和 C++17 标志编译，零 ABI 冲突。
+- **源码形式（推荐，如 `Vmy_ip.h` + `Vmy_ip*.cpp`）**：直接纳入本仓库 CMake，与内嵌的 SystemC `2.3.2` 使用同一套编译器和 C++14 标志编译，零 ABI 冲突。
   - 若由 Verilator 生成，别忘了把 Verilator 对应的运行时文件（如 `verilated.cpp`，以及开启多线程时的 `verilated_threads.cpp`）和 Verilator 头文件目录一并加入编译目标。
-- **预编译二进制库形式（如 `Vmy_ip.h` + `libmy_ip.a` / `.so`）**：该库编译时所用的 SystemC 版本与 `SC_CPLUSPLUS` 标准必须与本仓库一致；若不一致（例如它是用旧版 SystemC 2.3.x 编译的），链接期或运行期会出现 ABI 崩溃，需保持版本一致或重新基于源码编译。
+- **预编译二进制库形式（如 `Vmy_ip.h` + `libmy_ip.a` / `.so`）**：该库编译时所用的 SystemC 版本（`2.3.2`）与 `SC_CPLUSPLUS` 标准（`C++14`）必须与本仓库一致；若不一致，链接期或运行期会出现 ABI 崩溃，需保持版本一致或重新基于源码编译。
 
 ### 1.2 从顶层 `.h` 提取接口规格表
 打开模型的顶层头文件（例如 `Vmy_ip.h`），整理出以下清单：

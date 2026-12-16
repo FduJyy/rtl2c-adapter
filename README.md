@@ -2,9 +2,9 @@
 
 # rtl2c-adapter
 
-用于在已转换的 pin 级（bit 级 / 周期级）SystemC **DUT Model** 外层封装标准 **TLM-2.0** 总线接口的 C++17 适配器库。
+用于在已转换的 pin 级（bit 级 / 周期级）SystemC **DUT Model** 外层封装标准 **TLM-2.0** 总线接口的 C++14 适配器库。
 
-- **零外部依赖离线编译**：仓库内已内嵌 Accellera SystemC `3.0.3` 与 `Xilinx/libsystemctlm-soc`（MIT）源码，仅需 C++17 编译器与 CMake 即可编译运行。
+- **零外部依赖离线编译**：仓库内已内嵌 Accellera SystemC `2.3.2` 与 `Xilinx/libsystemctlm-soc`（MIT）源码，仅需 C++14 编译器与 CMake 即可编译运行。
 - **异构端口零错拍适配（Pin Adapter）**：专为无法重跑 Verilator `--pins-bv 2` 的既成 SystemC 模型设计，原生支持 `bool`、`uint32_t`、`uint64_t`、`sc_bv<W>`、`sc_uint<W>` 混合引脚，同类型零开销直连，异类型同 delta-cycle 对齐更新，编译期防截断、调试期检查非法高位。
 - **完整总线覆盖与自动 Tie-Off**：
   - `AxiSlaveAdapter`（TLM-to-Pin，复用 `libsystemctlm-soc` `tlm2axi_bridge`）

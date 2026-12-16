@@ -14,7 +14,7 @@
 #ifndef QUICKTHREADS_QT_H
 #define QUICKTHREADS_QT_H
 
-#if !defined(SC_USE_PTHREADS) && !defined(SC_USE_STD_THREADS)
+#if !defined(SC_USE_PTHREADS)
 
 #ifdef __cplusplus
 extern "C" {
@@ -59,11 +59,7 @@ typedef struct qt_t {
 /* The type of the user function:
    For non-varargs, takes one void* function.
    For varargs, takes some number of arguments. */
-/* <LWG> return void from user function to match sc_cor_fn
 typedef void *(qt_userf_t)(void *pu);
-*/
-typedef void (qt_userf_t)(void *pu);
-/* </LWG> */
 typedef void *(qt_vuserf_t)(int arg0, ...);
 
 /* For non-varargs, just call a client-supplied function,
@@ -192,5 +188,5 @@ extern void *qt_blocki (qt_helper_t *h, void *a0, void *a1,
 }		/* Match `extern "C" {' at top. */
 #endif
 
-#endif // !defined(SC_USE_PTHREADS) && !defined(SC_USE_STD_THREADS)
+#endif // !defined(SC_USE_PTHREADS)
 #endif /* ndef QUICKTHREADS_H */

@@ -38,6 +38,8 @@ namespace sc_core {
 // friend function declarations:
 
 void SC_API halt( sc_simcontext* );
+void SC_API wait( int, sc_simcontext* );
+
 
 //==============================================================================
 // sc_cthread_process -
@@ -54,10 +56,11 @@ class sc_cthread_process : public sc_thread_process {
     friend void sc_cthread_cor_fn( void* );
 
     friend void halt( sc_simcontext* );
+    friend void wait( int, sc_simcontext* );
 
   public:
     sc_cthread_process( const char* name_p, bool free_host,
-        sc_entry_func method_p, sc_process_host* host_p,
+        SC_ENTRY_FUNC method_p, sc_process_host* host_p, 
         const sc_spawn_options* opt_p );
 
     virtual void dont_initialize( bool dont );
@@ -67,7 +70,7 @@ class sc_cthread_process : public sc_thread_process {
 private:
 
     sc_cthread_process( const char*   nm,
-            sc_entry_func fn,
+            SC_ENTRY_FUNC fn,
             sc_process_host*    host );
 
     // may not be deleted manually (called from sc_process_b)

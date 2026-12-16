@@ -36,18 +36,20 @@
 ACLOCAL_AMFLAGS= -I config
 
 SUBDIRS = \
-	src \
 	docs \
+	src \
 	examples
 
 DOC_FILES = \
-	AUTHORS.md \
+	AUTHORS \
 	NOTICE \
-	CONTRIBUTING.md \
-	INSTALL.md \
+	ChangeLog \
+	INSTALL \
 	LICENSE \
-	README.md \
-	RELEASENOTES.md 
+	NEWS \
+	README \
+	RELEASENOTES \
+	cmake/INSTALL_USING_CMAKE
 
 EXTRA_DIST = \
 	$(DOC_FILES) \
@@ -58,16 +60,13 @@ EXTRA_DIST = \
 	CMakeLists.txt \
 	cmake/SystemCLanguageConfig.cmake.in \
 	cmake/SystemCTLMConfig.cmake.in \
-	cmake/SystemCTesting.cmake \
-	cmake/run-example.cmake \
-	cmake/run-test.py \
+	cmake/run_test.cmake \
 	\
-	msvc16/SystemC/SystemC.sln \
-	msvc16/SystemC/SystemC.props \
-	msvc16/SystemC/SystemC.vcxproj \
-	msvc16/SystemC/SystemC.vcxproj.filters \
-	msvc16/SystemC/SystemC-core.vcxproj \
-	msvc16/SystemC/SystemC-core.vcxproj.filters
+	msvc10/SystemC/SystemC.sln \
+	msvc10/SystemC/SystemC.props \
+	msvc10/SystemC/SystemC.vcxproj \
+	msvc10/SystemC/SystemC-core.vcxproj \
+	msvc10/SystemC/SystemC-core.vcxproj.filters
 
 ## ****************************************************************************
 
@@ -77,12 +76,11 @@ if SEPARATE_INSTALL_TREE
 rootdoc_DATA = \
 	$(DOC_FILES)
 
-uninstall-hook:
-	test ! -d "$(docdir)" || rmdir "$(docdir)" || true
-	test ! -d "$(prefix)" || rmdir "$(prefix)" || true
-
 endif # SEPARATE_INSTALL_TREE
 
 ## ****************************************************************************
+
+doxygen:
+	@(cd docs && $(MAKE) $@)
 
 ## Taf!

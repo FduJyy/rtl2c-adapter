@@ -107,45 +107,36 @@ private:
     static void invalid_value( char );
     static void invalid_value( int );
 
-public:
-
-    // conversion methods
-
-    static inline sc_logic_value_t to_value( sc_logic_value_t v )
+    static sc_logic_value_t to_value( sc_logic_value_t v )
 	{
 	    if( v < Log_0 || v > Log_X ) {
 		invalid_value( v );
-		// will return Log_X, if suppressed
+		// may continue, if suppressed
 		v = Log_X;
 	    }
 	    return v;
 	}
 
-    static inline sc_logic_value_t to_value( bool b )
+    static sc_logic_value_t to_value( bool b )
 	{ return ( b ? Log_1 : Log_0 ); }
 
-    static inline sc_logic_value_t to_value( char c )
+    static sc_logic_value_t to_value( char c )
 	{
-	    switch( c ) 
+	    unsigned int index = (int)c;
+	    if ( index > 127 )
 	    {
-	      case '0' : return Log_0;
-	      case '1' : return Log_1;
-	      case 'x' : return Log_X;
-	      case 'X' : return Log_X;
-	      case 'z' : return Log_Z;
-	      case 'Z' : return Log_Z;
-	      default:
 		invalid_value( c );
-		// will return Log_X, if suppressed
-		return Log_X;
+		// may continue, if suppressed
+		index = 127; // aka Log_X
 	    }
+	    return char_to_logic[index];
 	}
 
     static sc_logic_value_t to_value( int i )
 	{
 	    if( i < Log_0 || i > Log_X ) {
 		invalid_value( i );
-		// will return Log_X, if suppressed
+		// may continue, if suppressed
 		i = Log_X;
 	    }
 	    return sc_logic_value_t( i );
@@ -158,6 +149,7 @@ public:
 
     // conversion tables
 
+    static const sc_logic_value_t char_to_logic[128];
     static const char logic_to_char[4];
     static const sc_logic_value_t and_table[4][4];
     static const sc_logic_value_t or_table[4][4];
@@ -213,7 +205,7 @@ public:
     DEFN_ASN_OP_T(op, bool)                        \
     DEFN_ASN_OP_T(op, char)                        \
     DEFN_ASN_OP_T(op, int )                        \
-    DEFN_ASN_OP_T(op, sc_bit )
+    DEFN_ASN_OP_T(op, const sc_bit& )
 
     sc_logic& operator = ( const sc_logic& a )
         { m_val = a.m_val; return *this; }

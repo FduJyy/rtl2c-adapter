@@ -257,8 +257,7 @@ private:
 // sc_signal_out_if can also be read from, hence no difference with
 // sc_signal_inout_if.
 
-template<typename T>
-using sc_signal_out_if = sc_signal_inout_if<T>;
+#define sc_signal_out_if sc_signal_inout_if
 
 } // namespace sc_core
 

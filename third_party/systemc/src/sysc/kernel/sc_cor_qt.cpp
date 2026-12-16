@@ -26,81 +26,35 @@
  CHANGE LOG APPEARS AT THE END OF THE FILE
  *****************************************************************************/
 
-#if !defined(_WIN32) && !defined(WIN32) && !defined(SC_USE_PTHREADS) && !defined(SC_USE_STD_THREADS)
+#if !defined(_WIN32) && !defined(WIN32) && !defined(SC_USE_PTHREADS)
 
 #include <unistd.h>
 #include <sys/mman.h>
 #include <sys/types.h>
-#include <cerrno>
-#include <cstring>
-#include <cstdlib>
-#include <sstream>
 
 #include "sysc/kernel/sc_cor_qt.h"
 #include "sysc/kernel/sc_simcontext.h"
-#include "sysc/utils/sc_report.h"
 
 namespace sc_core {
 
 // ----------------------------------------------------------------------------
-//  Sanitizer helpers
+//  File static variables.
 // ----------------------------------------------------------------------------
 
-static void sanitizer_start_switch_fiber_weak( void** fake, void const* stack, size_t size)
-    __attribute__((__weakref__("__sanitizer_start_switch_fiber")));
-static void sanitizer_finish_switch_fiber_weak(void* fake, void const** old_stack, size_t* old_size)
-    __attribute__((__weakref__("__sanitizer_finish_switch_fiber")));
+// main coroutine
 
-static inline void sc_cor_qt_start_stack_switch( sc_cor_qt* old_cor, sc_cor_qt* new_cor )
-{
-    if (sanitizer_start_switch_fiber_weak != nullptr) {
-        sanitizer_start_switch_fiber_weak(&old_cor->m_fake_stack, new_cor->m_stack, new_cor->m_stack_size);
-    }
-}
+static sc_cor_qt main_cor;
 
-static inline void sc_cor_qt_finish_stack_switch( sc_cor_qt* old_cor, sc_cor_qt* new_cor )
-{
-    if (sanitizer_finish_switch_fiber_weak != nullptr) {
-        auto** stack_bottom = const_cast<const void**>(&old_cor->m_stack);
-        sanitizer_finish_switch_fiber_weak(new_cor->m_fake_stack, stack_bottom, &old_cor->m_stack_size);
-    }
-}
+// current coroutine
 
-// ----------------------------------------------------------------------------
+static sc_cor_qt* curr_cor = 0;
 
-static std::size_t sc_pagesize()
-{
-    static std::size_t pagesize = sysconf( _SC_PAGESIZE );
-    sc_assert( pagesize != 0 );
-    return pagesize;
-}
 
 // ----------------------------------------------------------------------------
 //  CLASS : sc_cor_qt
 //
 //  Coroutine class implemented with QuickThreads.
 // ----------------------------------------------------------------------------
-
-sc_cor_qt::~sc_cor_qt()
-{
-    if (SC_UNLIKELY_(this == m_pkg->get_main())) {
-        return; // don't delete main stack
-    }
-    if ( m_stack ) {
-        ::munmap( m_stack, m_stack_size );
-    }
-    if (m_fake_stack) { // cleanup fake stack, when running under Asan
-        void* save_fake_stack;
-        const void* stack_bottom;
-        size_t stack_size;
-
-        sanitizer_start_switch_fiber_weak(&save_fake_stack, nullptr, 0U);
-        sanitizer_finish_switch_fiber_weak(m_fake_stack, &stack_bottom, &stack_size);
-
-        sanitizer_start_switch_fiber_weak(nullptr, stack_bottom, stack_size);
-        sanitizer_finish_switch_fiber_weak(save_fake_stack, nullptr, nullptr);
-    }
-}
 
 // switch stack protection on/off
 
@@ -110,17 +64,28 @@ sc_cor_qt::stack_protect( bool enable )
     // Code needs to be tested on HP-UX and disabled if it doesn't work there
     // Code still needs to be ported to WIN32
 
-    const std::size_t pagesize = sc_pagesize();
-    sc_assert( m_stack_size > ( 2 * pagesize ) );
+    static std::size_t pagesize;
 
-    std::size_t sp_addr = reinterpret_cast<std::size_t>(m_stack);
+    if( pagesize == 0 ) {
+#       if defined(__ppc__)
+	    pagesize = getpagesize();
+#       else
+	    pagesize = sysconf( _SC_PAGESIZE );
+#       endif
+    }
+
+    sc_assert( pagesize != 0 );
+    sc_assert( m_stack_size > ( 2 * pagesize ) );
 
 #ifdef QUICKTHREADS_GROW_DOWN
     // Stacks grow from high address down to low address
-    caddr_t redzone = caddr_t( sp_addr );
+    caddr_t redzone = caddr_t( ( ( std::size_t( m_stack ) + pagesize - 1 ) /
+				 pagesize ) * pagesize );
 #else
     // Stacks grow from low address up to high address
-    caddr_t redzone = caddr_t( sp_addr + m_stack_size - pagesize );
+    caddr_t redzone = caddr_t( ( ( std::size_t( m_stack ) +
+				   m_stack_size - pagesize ) /
+				 pagesize ) * pagesize );
 #endif
 
     int ret;
@@ -132,31 +97,18 @@ sc_cor_qt::stack_protect( bool enable )
         ret = mprotect( redzone, pagesize - 1, PROT_NONE );
     }
 
-    // Revert the red zone to normal memory usage.
+    // Revert the red zone to normal memory usage. Try to make it read - write -
+    // execute. If that does not work then settle for read - write
 
     else {
-        ret = mprotect( redzone, pagesize - 1, PROT_READ | PROT_WRITE );
+        ret = mprotect( redzone, pagesize - 1, PROT_READ|PROT_WRITE|PROT_EXEC);
+        if ( ret != 0 )
+            ret = mprotect( redzone, pagesize - 1, PROT_READ | PROT_WRITE );
     }
 
-    if( ret != 0 ) // ignore mprotect error with warning
-    {
-        static bool mprotect_fail_warned_once = false;
-        if( mprotect_fail_warned_once == false )
-        {
-            mprotect_fail_warned_once = true;
-
-            int mprotect_errno = errno;
-            std::stringstream sstr;
-            sstr << "unsuccessful stack protection ignored: "
-                 << std::strerror(mprotect_errno)
-                 << ", address=0x" << std::hex << redzone
-                 << ", enable=" << std::boolalpha << enable;
-
-            SC_REPORT_WARNING( SC_ID_COROUTINE_ERROR_
-                             , sstr.str().c_str() );
-        }
-    }
+    sc_assert( ret == 0 );
 }
+
 
 // ----------------------------------------------------------------------------
 //  CLASS : sc_cor_pkg_qt
@@ -164,50 +116,31 @@ sc_cor_qt::stack_protect( bool enable )
 //  Coroutine package class implemented with QuickThreads.
 // ----------------------------------------------------------------------------
 
+int sc_cor_pkg_qt::instance_count = 0;
 
-// support functions
 
-// allocate aligned stack memory
-static inline void*
-stack_alloc( void** buf, std::size_t* stack_size )
+// support function
+
+inline
+void*
+stack_align( void* sp, int alignment, std::size_t* stack_size )
 {
-    const std::size_t alignment     = sc_pagesize();
-    const std::size_t round_up_mask = alignment - 1;
-    sc_assert( 0 == ( alignment & round_up_mask ) ); // power of 2
-    sc_assert( buf );
-
-    // round up to multiple of alignment
+    int round_up_mask = alignment - 1;
     *stack_size = (*stack_size + round_up_mask) & ~round_up_mask;
-    sc_assert( *stack_size > (alignment * 2) );
-
-    *buf = ::mmap( NULL, *stack_size, PROT_READ | PROT_WRITE,
-                   MAP_PRIVATE | MAP_ANON, -1, 0 );
-    if ( *buf == MAP_FAILED ) {
-        *buf = NULL;
-    }
-    return *buf;
+    return ( (void*)(((qt_word_t) sp + round_up_mask) & ~round_up_mask) );
 }
+
 
 // constructor
 
 sc_cor_pkg_qt::sc_cor_pkg_qt( sc_simcontext* simc )
-  : sc_cor_pkg( simc )
-  , m_main_cor()
-  , m_curr_cor()
+: sc_cor_pkg( simc )
 {
-    m_main_cor.m_pkg = this;
-    m_curr_cor = &m_main_cor;
-}
-
-
-// set current coroutine
-
-sc_cor_qt*
-sc_cor_pkg_qt::set_current(sc_cor_qt* cor)
-{
-    sc_cor_qt* old_cor = m_curr_cor;
-    m_curr_cor = cor;
-    return old_cor;
+    if( ++ instance_count == 1 ) {
+	// initialize the current coroutine
+	sc_assert( curr_cor == 0 );
+	curr_cor = &main_cor;
+    }
 }
 
 
@@ -215,6 +148,10 @@ sc_cor_pkg_qt::set_current(sc_cor_qt* cor)
 
 sc_cor_pkg_qt::~sc_cor_pkg_qt()
 {
+    if( -- instance_count == 0 ) {
+	// cleanup the current coroutine
+	curr_cor = 0;
+    }
 }
 
 
@@ -224,8 +161,7 @@ extern "C"
 void
 sc_cor_qt_wrapper( void* arg, void* cor, qt_userf_t* fn )
 {
-    sc_cor_qt* new_cor = static_cast<sc_cor_qt*>( cor );
-    new_cor->m_pkg->set_current( new_cor );
+    curr_cor = reinterpret_cast<sc_cor_qt*>( cor );
     // invoke the user function
     (*(sc_cor_fn*) fn)( arg );
     // not reached
@@ -237,17 +173,12 @@ sc_cor_pkg_qt::create( std::size_t stack_size, sc_cor_fn* fn, void* arg )
     sc_cor_qt* cor = new sc_cor_qt();
     cor->m_pkg = this;
     cor->m_stack_size = stack_size;
-
-    void* aligned_sp = stack_alloc( &cor->m_stack, &cor->m_stack_size );
-    if( aligned_sp == NULL )
-    {
-        SC_REPORT_ERROR( SC_ID_COROUTINE_ERROR_
-                       , "failed to allocate stack memory" );
-        sc_abort();
-    }
-    cor->m_sp = QUICKTHREADS_SP( aligned_sp, cor->m_stack_size );
+    cor->m_stack = new char[cor->m_stack_size];
+    void* sto = stack_align( cor->m_stack, QUICKTHREADS_STKALIGN,
+                             &cor->m_stack_size );
+    cor->m_sp = QUICKTHREADS_SP(sto, cor->m_stack_size - QUICKTHREADS_STKALIGN);
     cor->m_sp = QUICKTHREADS_ARGS( cor->m_sp, arg, cor, (qt_userf_t*) fn,
-                                   sc_cor_qt_wrapper );
+			           sc_cor_qt_wrapper );
     return cor;
 }
 
@@ -256,24 +187,19 @@ sc_cor_pkg_qt::create( std::size_t stack_size, sc_cor_fn* fn, void* arg )
 
 extern "C"
 void*
-sc_cor_qt_yieldhelp( qt_t* sp, void* old_cor_p, void* new_cor_p )
+sc_cor_qt_yieldhelp( qt_t* sp, void* old_cor, void* )
 {
-    auto* old_cor = static_cast<sc_cor_qt*>( old_cor_p );
-    auto* new_cor = static_cast<sc_cor_qt*>( new_cor_p );
-
-    old_cor->m_sp = sp;
-    sc_cor_qt_finish_stack_switch( old_cor, new_cor );
+    reinterpret_cast<sc_cor_qt*>( old_cor )->m_sp = sp;
     return 0;
 }
 
 void
 sc_cor_pkg_qt::yield( sc_cor* next_cor )
 {
-    auto* new_cor = static_cast<sc_cor_qt*>( next_cor );
-    auto* old_cor = set_current( new_cor );
-
-    sc_cor_qt_start_stack_switch( old_cor, new_cor );
-    QUICKTHREADS_BLOCK( sc_cor_qt_yieldhelp, old_cor, new_cor, new_cor->m_sp );
+    sc_cor_qt* new_cor = static_cast<sc_cor_qt*>( next_cor );
+    sc_cor_qt* old_cor = curr_cor;
+    curr_cor = new_cor;
+    QUICKTHREADS_BLOCK( sc_cor_qt_yieldhelp, old_cor, 0, new_cor->m_sp );
 }
 
 
@@ -281,23 +207,18 @@ sc_cor_pkg_qt::yield( sc_cor* next_cor )
 
 extern "C"
 void*
-sc_cor_qt_aborthelp( qt_t*, void* old_cor_p, void* new_cor_p )
+sc_cor_qt_aborthelp( qt_t*, void*, void* )
 {
-    auto* old_cor = static_cast<sc_cor_qt*>( old_cor_p );
-    auto* new_cor = static_cast<sc_cor_qt*>( new_cor_p );
-
-    sc_cor_qt_finish_stack_switch( old_cor, new_cor );
     return 0;
 }
 
 void
 sc_cor_pkg_qt::abort( sc_cor* next_cor )
 {
-    auto* new_cor = static_cast<sc_cor_qt*>( next_cor );
-    auto* old_cor = set_current( new_cor );
-
-    sc_cor_qt_start_stack_switch( old_cor, new_cor );
-    QUICKTHREADS_ABORT( sc_cor_qt_aborthelp, old_cor, new_cor, new_cor->m_sp );
+    sc_cor_qt* new_cor = static_cast<sc_cor_qt*>( next_cor );
+    sc_cor_qt* old_cor = curr_cor;
+    curr_cor = new_cor;
+    QUICKTHREADS_ABORT( sc_cor_qt_aborthelp, old_cor, 0, new_cor->m_sp );
 }
 
 
@@ -306,7 +227,7 @@ sc_cor_pkg_qt::abort( sc_cor* next_cor )
 sc_cor*
 sc_cor_pkg_qt::get_main()
 {
-    return &m_main_cor;
+    return &main_cor;
 }
 
 } // namespace sc_core

@@ -62,8 +62,6 @@
 
 
 #include <cstdlib>
-#include <limits>
-#include <type_traits>
 #include <vector>
 
 #include "sysc/kernel/sc_simcontext.h"
@@ -75,14 +73,6 @@
 #include "sysc/datatypes/int/sc_unsigned.h"
 #include "sysc/datatypes/int/sc_int_base.h"
 #include "sysc/datatypes/int/sc_uint_base.h"
-#include "sysc/datatypes/int/sc_signed.h"
-#include "sysc/datatypes/int/sc_unsigned.h"
-#include "sysc/datatypes/int/sc_int_base.h"
-#include "sysc/datatypes/int/sc_uint_base.h"
-#include "sysc/datatypes/int/sc_vector_utils.h"
-#include "sysc/datatypes/int/sc_signed_inlines.h"
-#include "sysc/datatypes/int/sc_signed_ops.h"
-#include "sysc/datatypes/int/sc_unsigned_inlines.h"
 #include "sysc/datatypes/fx/fx.h"
 #include "sysc/tracing/sc_wif_trace.h"
 
@@ -94,9 +84,6 @@
 #endif
 
 namespace sc_core {
-
-using sc_dt::sc_max;
-using sc_dt::sc_min;
 
 // Forward declarations for functions that come later in the file
 static char map_sc_logic_state_to_wif_state(char in_char);
@@ -182,95 +169,133 @@ wif_trace::~wif_trace()
 
 /*****************************************************************************/
 
-template<typename T, bool Signed> struct wif_builtin_trace_attr;
-template<typename T>  struct wif_builtin_trace_attr<T,true>
-{
-  using type = T;
-  using utype = typename std::make_unsigned<type>::type;
-  static const int max_width = sizeof(type) * BITS_PER_BYTE;
-
-  unsigned rem_bits = 0U;
-
-  void init(int bit_width)
-    { rem_bits = max_width - bit_width; }
-  bool overflow(const T& object) const
-    { return (static_cast<type>(static_cast<utype>(object) << rem_bits) >> rem_bits) != object; }
-};
-template<typename T>  struct wif_builtin_trace_attr<T,false>
-{
-  using type = T;
-  using utype = typename std::make_unsigned<type>::type;
-  static const int max_width = sizeof(type) * BITS_PER_BYTE;
-
-  T mask = ~type{};
-
-  void init(int bit_width)
-    { mask = ~(mask << bit_width); }
-  bool overflow(const T& object) const
-    { return (object & mask) != object; }
-};
-
-template<typename T, bool Signed = std::is_signed<T>::value>
-class wif_builtin_trace
-  : public wif_trace
-  , protected wif_builtin_trace_attr<T, Signed>
-{
-    static_assert(std::is_integral<T>::value, "integral type required");
-    using attr = wif_builtin_trace_attr<T, Signed>;
+class wif_uint64_trace: public wif_trace {
 public:
-    using type  = typename attr::type;
-    using utype = typename attr::utype;
-    using attr::max_width;
-
-    wif_builtin_trace(const type& object_,
-                      const std::string& name_,
-                      const std::string& wif_name_,
-                      int   width_);
-
-    bool changed() { return object != old_value; }
+    wif_uint64_trace(const sc_dt::uint64& object_,
+                const std::string& name_,
+                const std::string& wif_name_,
+                int width_);
     void write(FILE* f);
+    bool changed();
 
 protected:
-    const type& object;
-    type old_value;
+    const sc_dt::uint64& object;
+    sc_dt::uint64 old_value;
+    sc_dt::uint64 mask;
 };
 
 
-template<typename T, bool Signed>
-wif_builtin_trace<T, Signed>::wif_builtin_trace( const type& object_,
-                                                 const std::string& name_,
-                                                 const std::string& wif_name_,
-                                                 int width_ )
-  : wif_trace(name_, wif_name_), object(object_), old_value(object_)
+wif_uint64_trace::wif_uint64_trace(const sc_dt::uint64& object_,
+                         const std::string& name_,
+                         const std::string& wif_name_,
+                         int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_),
+  mask(static_cast<sc_dt::uint64>(-1))
 {
-    bit_width = sc_min(+max_width, sc_max(width_, 0));
-    if (bit_width < max_width)
-       attr::init(bit_width);
+    bit_width = width_;
+    if (bit_width < static_cast<int>(sizeof(sc_dt::uint64)*BITS_PER_BYTE))
+        mask = ~(mask << bit_width);
     wif_type = "BIT";
 }
 
 
-template<typename T, bool Signed>
-void wif_builtin_trace<T, Signed>::write(FILE* f)
+bool wif_uint64_trace::changed()
 {
-    char rawdata[max_width + /*\0*/ 1], *rawdata_ptr = rawdata;
+    return object != old_value;
+}
 
-    if (attr::overflow(object))
+
+void wif_uint64_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((object & mask) != object)
     {
-        for (int bit_index = 0; bit_index < bit_width; ++bit_index) {
-            *rawdata_ptr++ = '0';
+        for (bitindex = 0; bitindex < bit_width; bitindex++)
+        {
+            buf[bitindex]='0';
         }
     }
     else
     {
-        auto bit_mask = utype{1} << (bit_width-1);
-        for (int bit_index = 0; bit_index < bit_width; ++bit_index) {
-            *rawdata_ptr++ = (object & bit_mask)? '1' : '0';
+        sc_dt::uint64 bit_mask = 1;
+        bit_mask = bit_mask << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++)
+        {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
             bit_mask = bit_mask >> 1;
         }
     }
-    *rawdata_ptr = '\0';
-    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), rawdata);
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
+/*****************************************************************************/
+
+class wif_int64_trace: public wif_trace {
+public:
+    wif_int64_trace(const sc_dt::int64& object_,
+                const std::string& name_,
+                const std::string& wif_name_,
+                int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const sc_dt::int64& object;
+    sc_dt::int64 old_value;
+    sc_dt::uint64 mask;
+};
+
+
+wif_int64_trace::wif_int64_trace(const sc_dt::int64& object_,
+                         const std::string& name_,
+                         const std::string& wif_name_,
+                         int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_),
+  mask(static_cast<sc_dt::uint64>(-1))
+{
+    bit_width = width_;
+    if (bit_width < static_cast<int>(sizeof(sc_dt::int64)*BITS_PER_BYTE))
+        mask = ~(mask << bit_width);
+    wif_type = "BIT";
+}
+
+
+bool wif_int64_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_int64_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((object & mask) != static_cast<sc_dt::uint64>(object))
+    {
+        for (bitindex = 0; bitindex < bit_width; bitindex++)
+        {
+            buf[bitindex]='0';
+        }
+    }
+    else
+    {
+        sc_dt::uint64 bit_mask = 1;
+        bit_mask = bit_mask << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++)
+        {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
     old_value = object;
 }
 
@@ -311,7 +336,11 @@ wif_bool_trace::changed()
 void
 wif_bool_trace::write( FILE* f )
 {
-    std::fprintf( f, "assign %s \'%c\' ;\n", wif_name.c_str(), "01"[object] );
+    if( object == true ) {
+	std::fprintf( f, "assign %s \'1\' ;\n", wif_name.c_str() );
+    } else {
+	std::fprintf( f, "assign %s \'0\' ;\n", wif_name.c_str() );
+    }
     old_value = object;
 }
 
@@ -346,7 +375,11 @@ bool wif_sc_bit_trace::changed()
 
 void wif_sc_bit_trace::write(FILE* f)
 {
-    std::fprintf( f, "assign %s \'%c\' ;\n", wif_name.c_str(), "01"[object] );
+    if (object == true) {
+        std::fprintf(f, "assign %s \'1\' ;\n", wif_name.c_str());
+    } else {
+	std::fprintf(f, "assign %s \'0\' ;\n", wif_name.c_str());
+    }
     old_value = object;
 }
 
@@ -384,8 +417,11 @@ bool wif_sc_logic_trace::changed()
 
 void wif_sc_logic_trace::write(FILE* f)
 {
-    char wif_char = map_sc_logic_state_to_wif_state(object.to_char());
-    std::fprintf(f, "assign %s \'%c\' ;\n", wif_name.c_str(), wif_char);
+    char wif_char;
+    std::fprintf(f, "assign %s \'", wif_name.c_str());
+    wif_char = map_sc_logic_state_to_wif_state(object.to_char());
+    std::fputc(wif_char, f);
+    std::fprintf(f,"\' ;\n");
     old_value = object;
 }
 
@@ -404,7 +440,6 @@ public:
 protected:
     const sc_dt::sc_unsigned& object;
     sc_dt::sc_unsigned old_value;
-    std::vector<char> rawdata;
 };
 
 
@@ -424,19 +459,26 @@ bool wif_sc_unsigned_trace::changed()
 
 void wif_sc_unsigned_trace::write(FILE* f)
 {
-    char *rawdata_ptr  = rawdata.data();
-    for(int bit_index = bit_width - 1; bit_index >= 0; --bit_index) {
-        *rawdata_ptr++ = "01"[object[bit_index].to_bool()];
+    static std::vector<char> buf(1024);
+    typedef std::vector<char>::size_type size_t;
+
+    if ( buf.size() < static_cast<size_t>(object.length()) ) {
+        size_t sz = ( static_cast<size_t>(object.length()) + 4096 ) & (~static_cast<size_t>(4096-1));
+        std::vector<char>( sz ).swap( buf ); // resize without copying values
     }
-    *rawdata_ptr = '\0';
-    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), rawdata.data());
+    char *buf_ptr = &buf[0];
+
+    for(int bitindex = object.length() - 1; bitindex >= 0; --bitindex) {
+        *buf_ptr++ = "01"[object[bitindex].to_bool()];
+    }
+    *buf_ptr = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), &buf[0]);
     old_value = object;
 }
 
 void wif_sc_unsigned_trace::set_width()
 {
     bit_width = object.length();
-    rawdata.resize(bit_width + 1); // include trailing \0
 }
 
 
@@ -454,7 +496,6 @@ public:
 protected:
     const sc_dt::sc_signed& object;
     sc_dt::sc_signed old_value;
-    std::vector<char> rawdata;
 };
 
 
@@ -474,26 +515,32 @@ bool wif_sc_signed_trace::changed()
 
 void wif_sc_signed_trace::write(FILE* f)
 {
-    char *rawdata_ptr  = rawdata.data();
-    for(int bit_index = bit_width - 1; bit_index >= 0; --bit_index) {
-        *rawdata_ptr++ = "01"[object[bit_index].to_bool()];
+    static std::vector<char> buf(1024);
+    typedef std::vector<char>::size_type size_t;
+
+    if ( buf.size() < static_cast<size_t>(object.length()) ) {
+        size_t sz = ( static_cast<size_t>(object.length()) + 4096 ) & (~static_cast<size_t>(4096-1));
+        std::vector<char>( sz ).swap( buf ); // resize without copying values
     }
-    *rawdata_ptr = '\0';
-    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), rawdata.data());
+    char *buf_ptr = &buf[0];
+
+    for(int bitindex = object.length() - 1; bitindex >= 0; --bitindex) {
+        *buf_ptr++ = "01"[object[bitindex].to_bool()];
+    }
+    *buf_ptr = '\0';
+
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), &buf[0]);
     old_value = object;
 }
 
 void wif_sc_signed_trace::set_width()
 {
     bit_width = object.length();
-    rawdata.resize(bit_width + 1); // include trailing \0
 }
 
 /*****************************************************************************/
 
-class wif_sc_uint_base_trace: public wif_trace
-{
-    static const int max_width = sizeof(sc_dt::uint64) * BITS_PER_BYTE;
+class wif_sc_uint_base_trace: public wif_trace {
 public:
     wif_sc_uint_base_trace(const sc_dt::sc_uint_base& object_,
 			   const std::string& name_,
@@ -525,12 +572,14 @@ bool wif_sc_uint_base_trace::changed()
 
 void wif_sc_uint_base_trace::write(FILE* f)
 {
-    char rawdata[max_width + /*\0*/ 1], *rawdata_ptr = rawdata;
-    for(int bit_index = bit_width - 1; bit_index >= 0; --bit_index) {
-        *rawdata_ptr++ = "01"[object[bit_index].to_bool()];
+    char buf[1000], *buf_ptr = buf;
+
+    int bitindex;
+    for(bitindex = object.length() - 1; bitindex >= 0; --bitindex) {
+        *buf_ptr++ = "01"[object[bitindex].to_bool()];
     }
-    *rawdata_ptr = '\0';
-    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), rawdata);
+    *buf_ptr = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
     old_value = object;
 }
 
@@ -542,9 +591,7 @@ void wif_sc_uint_base_trace::set_width()
 
 /*****************************************************************************/
 
-class wif_sc_int_base_trace: public wif_trace
-{
-    static const int max_width = sizeof(sc_dt::int64) * BITS_PER_BYTE;
+class wif_sc_int_base_trace: public wif_trace {
 public:
     wif_sc_int_base_trace(const sc_dt::sc_int_base& object_,
 			  const std::string& name_,
@@ -575,12 +622,15 @@ bool wif_sc_int_base_trace::changed()
 
 void wif_sc_int_base_trace::write(FILE* f)
 {
-    char rawdata[max_width + /*\0*/ 1], *rawdata_ptr = rawdata;
-    for(int bit_index = bit_width - 1; bit_index >= 0; --bit_index) {
-        *rawdata_ptr++ = "01"[object[bit_index].to_bool()];
+    char buf[1000], *buf_ptr = buf;
+
+    int bitindex;
+    for(bitindex = object.length() - 1; bitindex >= 0; --bitindex) {
+        *buf_ptr++ = "01"[object[bitindex].to_bool()];
     }
-    *rawdata_ptr = '\0';
-    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), rawdata);
+    *buf_ptr = '\0';
+
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
     old_value = object;
 }
 
@@ -690,7 +740,6 @@ protected:
 
     const sc_dt::sc_fxnum& object;
     sc_dt::sc_fxnum old_value;
-    std::vector<char> rawdata;
 
 };
 
@@ -717,11 +766,22 @@ wif_sc_fxnum_trace::changed()
 void
 wif_sc_fxnum_trace::write( FILE* f )
 {
-    char *rawdata_ptr  = rawdata.data();
-    for(int bit_index = bit_width - 1; bit_index >= 0; --bit_index) {
-        *rawdata_ptr++ = "01"[object[bit_index]];
+    static std::vector<char> buf(1024);
+    typedef std::vector<char>::size_type size_t;
+
+    if ( buf.size() < static_cast<size_t>(object.wl()) ) {
+        size_t sz = ( static_cast<size_t>(object.wl()) + 4096 ) & (~static_cast<size_t>(4096-1));
+        std::vector<char>( sz ).swap( buf ); // resize without copying values
     }
-    std::fprintf( f, "assign %s \"%s\" ;\n", wif_name.c_str(), rawdata.data());
+    char *buf_ptr = &buf[0];
+
+    for(int bitindex = object.wl() - 1; bitindex >= 0; --bitindex)
+    {
+        *buf_ptr ++ = "01"[object[bitindex]];
+    }
+    *buf_ptr = '\0';
+
+    std::fprintf( f, "assign %s \"%s\" ;\n", wif_name.c_str(), &buf[0]);
     old_value = object;
 }
 
@@ -729,7 +789,6 @@ void
 wif_sc_fxnum_trace::set_width()
 {
     bit_width = object.wl();
-    rawdata.resize(bit_width + 1); // include trailing \0
 }
 
 /*****************************************************************************/
@@ -749,7 +808,6 @@ protected:
 
     const sc_dt::sc_fxnum_fast& object;
     sc_dt::sc_fxnum_fast old_value;
-    std::vector<char> rawdata;
 
 };
 
@@ -777,12 +835,22 @@ wif_sc_fxnum_fast_trace::changed()
 void
 wif_sc_fxnum_fast_trace::write( FILE* f )
 {
-    char *rawdata_ptr  = rawdata.data();
-    for(int bit_index = bit_width - 1; bit_index >= 0; --bit_index) {
-        *rawdata_ptr++ = "01"[object[bit_index]];
+    static std::vector<char> buf(1024);
+    typedef std::vector<char>::size_type size_t;
+
+    if ( buf.size() < static_cast<size_t>(object.wl()) ) {
+      size_t sz = ( static_cast<size_t>(object.wl()) + 4096 ) & (~static_cast<size_t>(4096-1));
+        std::vector<char>( sz ).swap( buf ); // resize without copying values
     }
-    *rawdata_ptr = '\0';
-    std::fprintf( f, "assign %s \"%s\" ;\n", wif_name.c_str(), rawdata.data());
+    char *buf_ptr = &buf[0];
+
+    for(int bitindex = object.wl() - 1; bitindex >= 0; --bitindex)
+    {
+        *buf_ptr ++ = "01"[object[bitindex]];
+    }
+    *buf_ptr = '\0';
+
+    std::fprintf( f, "assign %s \"%s\" ;\n", wif_name.c_str(), &buf[0]);
     old_value = object;
 }
 
@@ -790,8 +858,509 @@ void
 wif_sc_fxnum_fast_trace::set_width()
 {
     bit_width = object.wl();
-    rawdata.resize(bit_width + 1); // incl trailing 0
 }
+
+
+/*****************************************************************************/
+
+class wif_unsigned_int_trace: public wif_trace {
+public:
+    wif_unsigned_int_trace(const unsigned& object_,
+			   const std::string& name_,
+			   const std::string& wif_name_, int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const unsigned& object;
+    unsigned old_value;
+    unsigned mask;
+};
+
+
+wif_unsigned_int_trace::wif_unsigned_int_trace(const unsigned& object_,
+					   const std::string& name_,
+					   const std::string& wif_name_,
+					   int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_),
+  mask(~0U)
+{
+    bit_width = width_;
+    if (bit_width < 32) {
+        mask = ~(~0U << bit_width);
+    }
+
+    wif_type = "BIT";
+}
+
+
+bool wif_unsigned_int_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_unsigned_int_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((object & mask) != object) {
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = '0';
+        }
+    }
+    else{
+        unsigned bit_mask = 1 << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
+
+/*****************************************************************************/
+
+class wif_unsigned_short_trace: public wif_trace {
+public:
+    wif_unsigned_short_trace(const unsigned short& object_,
+			     const std::string& name_,
+			     const std::string& wif_name_,
+			     int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const unsigned short& object;
+    unsigned short old_value;
+    unsigned short mask;
+};
+
+
+wif_unsigned_short_trace::wif_unsigned_short_trace(
+	const unsigned short& object_,
+       const std::string& name_,
+       const std::string& wif_name_,
+       int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_), mask(static_cast<unsigned short>(~0U))
+{
+    bit_width = width_;
+    if (bit_width < 16) {
+        mask = static_cast<unsigned short>(~(~0U << bit_width));
+    }
+
+    wif_type = "BIT";
+}
+
+
+bool wif_unsigned_short_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_unsigned_short_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((object & mask) != object) {
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex]='0';
+        }
+    }
+    else{
+        unsigned bit_mask = 1 << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
+/*****************************************************************************/
+
+class wif_unsigned_char_trace: public wif_trace {
+public:
+    wif_unsigned_char_trace(const unsigned char& object_,
+			    const std::string& name_,
+			    const std::string& wif_name_,
+			    int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const unsigned char& object;
+    unsigned char old_value;
+    unsigned char mask;
+};
+
+
+wif_unsigned_char_trace::wif_unsigned_char_trace(const unsigned char& object_,
+					 const std::string& name_,
+					 const std::string& wif_name_,
+					 int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_), mask(static_cast<unsigned char>(~0U))
+{
+    bit_width = width_;
+    if (bit_width < 8) {
+        mask = static_cast<unsigned char>(~(~0U << bit_width));
+    }
+
+    wif_type = "BIT";
+}
+
+
+bool wif_unsigned_char_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_unsigned_char_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((object & mask) != object) {
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex]='0';
+        }
+    }
+    else{
+        unsigned bit_mask = 1 << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
+/*****************************************************************************/
+
+class wif_unsigned_long_trace: public wif_trace {
+public:
+    wif_unsigned_long_trace(const unsigned long& object_,
+			    const std::string& name_,
+			    const std::string& wif_name_,
+			    int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const unsigned long& object;
+    unsigned long old_value;
+    unsigned long mask;
+};
+
+
+wif_unsigned_long_trace::wif_unsigned_long_trace(const unsigned long& object_,
+					     const std::string& name_,
+					     const std::string& wif_name_,
+					     int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_),
+  mask(~0UL)
+{
+    bit_width = width_;
+    if (bit_width < static_cast<int>(sizeof(unsigned long)*BITS_PER_BYTE)) {
+        mask = ~(~0UL << bit_width);
+    }
+
+    wif_type = "BIT";
+}
+
+
+bool wif_unsigned_long_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_unsigned_long_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((object & mask) != object) {
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex]='0';
+        }
+    }
+    else{
+        unsigned long bit_mask = 1ul << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
+/*****************************************************************************/
+
+class wif_signed_int_trace: public wif_trace {
+public:
+    wif_signed_int_trace(const int& object_,
+			 const std::string& name_,
+			 const std::string& wif_name_,
+			 int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const int& object;
+    int old_value;
+    unsigned mask;
+};
+
+
+wif_signed_int_trace::wif_signed_int_trace(const signed& object_,
+					   const std::string& name_,
+					   const std::string& wif_name_,
+					   int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_),
+  mask(~0U)
+{
+    bit_width = width_;
+    if (bit_width < 32) {
+        mask = ~(~0U << bit_width);
+    }
+
+    wif_type = "BIT";
+}
+
+
+bool wif_signed_int_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_signed_int_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((static_cast<unsigned>(object) & mask) != static_cast<unsigned>(object)) {
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex]='0';
+        }
+    }
+    else{
+        unsigned bit_mask = 1 << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
+/*****************************************************************************/
+
+class wif_signed_short_trace: public wif_trace {
+public:
+    wif_signed_short_trace(const short& object_,
+			   const std::string& name_,
+			   const std::string& wif_name_,
+			   int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const short& object;
+    short old_value;
+    unsigned short mask;
+};
+
+
+wif_signed_short_trace::wif_signed_short_trace(const short& object_,
+					   const std::string& name_,
+					   const std::string& wif_name_,
+					   int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_), mask(static_cast<unsigned short>(~0U))
+{
+    bit_width = width_;
+    if (bit_width < 16) {
+        mask = static_cast<unsigned short>(~(~0U << bit_width));
+    }
+
+    wif_type = "BIT";
+}
+
+
+bool wif_signed_short_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_signed_short_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((static_cast<unsigned short>(object) & mask) != static_cast<unsigned short>(object)) {
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex]='0';
+        }
+    }
+    else{
+        unsigned bit_mask = 1 << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
+/*****************************************************************************/
+
+class wif_signed_char_trace: public wif_trace {
+public:
+    wif_signed_char_trace(const char& object_,
+			  const std::string& name_,
+			  const std::string& wif_name_,
+			  int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const char& object;
+    char old_value;
+    unsigned char mask;
+};
+
+
+wif_signed_char_trace::wif_signed_char_trace(const char& object_,
+					     const std::string& name_,
+					     const std::string& wif_name_,
+					     int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_), mask(static_cast<unsigned char>(~0U))
+{
+    bit_width = width_;
+    if (bit_width < 8) {
+        mask = static_cast<unsigned char>(~(~0U << bit_width));
+    }
+
+    wif_type = "BIT";
+}
+
+
+bool wif_signed_char_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_signed_char_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((static_cast<unsigned char>(object) & mask) != static_cast<unsigned char>(object)) {
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex]='0';
+        }
+    }
+    else{
+        unsigned bit_mask = 1 << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
+/*****************************************************************************/
+
+class wif_signed_long_trace: public wif_trace {
+public:
+    wif_signed_long_trace(const long& object_,
+			  const std::string& name_,
+			  const std::string& wif_name_,
+			  int width_);
+    void write(FILE* f);
+    bool changed();
+
+protected:
+    const long& object;
+    long old_value;
+    unsigned long mask;
+};
+
+
+wif_signed_long_trace::wif_signed_long_trace(const long& object_,
+					     const std::string& name_,
+					     const std::string& wif_name_,
+					     int width_)
+: wif_trace(name_, wif_name_), object(object_), old_value(object_),
+  mask(~0UL)
+{
+    bit_width = width_;
+    if (bit_width < static_cast<int>(sizeof(long)*BITS_PER_BYTE)) {
+        mask = ~(~0UL << bit_width);
+    }
+
+    wif_type = "BIT";
+}
+
+
+bool wif_signed_long_trace::changed()
+{
+    return object != old_value;
+}
+
+
+void wif_signed_long_trace::write(FILE* f)
+{
+    char buf[1000];
+    int bitindex;
+
+    // Check for overflow
+    if ((static_cast<unsigned long>(object) & mask) != static_cast<unsigned long>(object)) {
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex]='0';
+        }
+    } else {
+        unsigned long bit_mask = 1ul << (bit_width-1);
+        for (bitindex = 0; bitindex < bit_width; bitindex++) {
+            buf[bitindex] = (object & bit_mask)? '1' : '0';
+            bit_mask = bit_mask >> 1;
+        }
+    }
+    buf[bitindex] = '\0';
+    std::fprintf(f, "assign %s \"%s\" ;\n", wif_name.c_str(), buf);
+    old_value = object;
+}
+
 
 /*****************************************************************************/
 
@@ -1011,7 +1580,7 @@ void wif_trace_file::do_initialize()
     std::fprintf(fp, "init ;\n\n");
 
     //timescale:
-    std::snprintf(buf, sizeof(buf), "%d", static_cast<int>(log10(static_cast<double>(trace_unit_fs))));
+    std::sprintf(buf,"%d", static_cast<int>(log10(static_cast<double>(trace_unit_fs))));
     std::fprintf(fp,"header  %s \"%s\" ;\n\n", buf, sc_version());
 
     std::fprintf(fp, "comment \"ASCII WIF file produced on date:  %s\" ;\n"
@@ -1056,10 +1625,12 @@ void wif_trace_file::do_initialize()
     std::fprintf(fp, "\n");
 }
 
+#if SC_TRACING_PHASE_CALLBACKS_
 void wif_trace_file::trace( sc_trace_file* ) const {
     SC_REPORT_ERROR( sc_core::SC_ID_INTERNAL_ERROR_
                    , "invalid call to wif_trace_file::trace(sc_trace_file*)" );
 }
+#endif // SC_TRACING_PHASE_CALLBACKS_
 
 // ----------------------------------------------------------------------------
 
@@ -1116,33 +1687,62 @@ DEFN_TRACE_METHOD(sc_fxnum_fast)
 #undef DEFN_TRACE_METHOD
 
 
-#define DEFN_TRACE_METHOD_INTEGRAL(tp)                              \
-void                                                                \
-wif_trace_file::trace( const tp&          object_,                  \
-                       const std::string& name_,                    \
-                       int                width_ )                  \
-{                                                                   \
-    if( add_trace_check(name_) )                                    \
-        traces.push_back( new wif_builtin_trace<tp>( object_,       \
-                                                     name_,         \
-                                                     obtain_name(), \
-                                                     width_ ) );    \
+#define DEFN_TRACE_METHOD_SIGNED(tp)                                          \
+void                                                                          \
+wif_trace_file::trace( const tp&          object_,                            \
+                       const std::string& name_,                              \
+                       int                width_ )                            \
+{                                                                             \
+    if( add_trace_check(name_) )                                              \
+        traces.push_back( new wif_signed_ ## tp ## _trace( object_,           \
+                                                           name_,             \
+                                                           obtain_name(),     \
+                                                           width_ ) );        \
 }
 
-DEFN_TRACE_METHOD_INTEGRAL(char)
-DEFN_TRACE_METHOD_INTEGRAL(short)
-DEFN_TRACE_METHOD_INTEGRAL(int)
-DEFN_TRACE_METHOD_INTEGRAL(long)
-DEFN_TRACE_METHOD_INTEGRAL(sc_dt::int64)
+#define DEFN_TRACE_METHOD_UNSIGNED(tp)                                        \
+void                                                                          \
+wif_trace_file::trace( const unsigned tp& object_,                            \
+                       const std::string& name_,                              \
+                       int                width_ )                            \
+{                                                                             \
+    if( add_trace_check(name_) )                                              \
+        traces.push_back( new wif_unsigned_ ## tp ## _trace( object_,         \
+                                                             name_,           \
+                                                             obtain_name(),   \
+                                                             width_ ) );      \
+}
 
-DEFN_TRACE_METHOD_INTEGRAL(unsigned char)
-DEFN_TRACE_METHOD_INTEGRAL(unsigned short)
-DEFN_TRACE_METHOD_INTEGRAL(unsigned int)
-DEFN_TRACE_METHOD_INTEGRAL(unsigned long)
-DEFN_TRACE_METHOD_INTEGRAL(sc_dt::uint64)
+DEFN_TRACE_METHOD_SIGNED(char)
+DEFN_TRACE_METHOD_SIGNED(short)
+DEFN_TRACE_METHOD_SIGNED(int)
+DEFN_TRACE_METHOD_SIGNED(long)
 
-#undef DEFN_TRACE_METHOD_INTEGRAL
+DEFN_TRACE_METHOD_UNSIGNED(char)
+DEFN_TRACE_METHOD_UNSIGNED(short)
+DEFN_TRACE_METHOD_UNSIGNED(int)
+DEFN_TRACE_METHOD_UNSIGNED(long)
 
+#undef DEFN_TRACE_METHOD_SIGNED
+#undef DEFN_TRACE_METHOD_UNSIGNED
+
+
+#define DEFN_TRACE_METHOD_LONG_LONG(tp)                                       \
+void                                                                          \
+wif_trace_file::trace( const sc_dt::tp&   object_,                            \
+                       const std::string& name_,                              \
+                       int                width_ )                            \
+{                                                                             \
+    if( add_trace_check(name_) )                                              \
+        traces.push_back( new wif_ ## tp ## _trace( object_,                  \
+                                                    name_,                    \
+                                                    obtain_name(),            \
+                                                    width_ ) );               \
+}
+
+DEFN_TRACE_METHOD_LONG_LONG(int64)
+DEFN_TRACE_METHOD_LONG_LONG(uint64)
+#undef DEFN_TRACE_METHOD_LONG_LONG
 
 void
 wif_trace_file::trace( const unsigned& object_,
@@ -1226,8 +1826,9 @@ wif_trace_file::cycle(bool this_is_a_delta_cycle)
     }
 
     bool time_printed = false;
-    for (size_t i = 0; i < traces.size(); i++) {
-        wif_trace* t = traces[i];
+    wif_trace* const* const l_traces = &traces[0];
+    for (int i = 0; i < (int)traces.size(); i++) {
+        wif_trace* t = l_traces[i];
         if(t->changed()){
             if(time_printed == false) {
 
@@ -1272,7 +1873,7 @@ std::string
 wif_trace_file::obtain_name()
 {
     char buf[32];
-    std::snprintf( buf, sizeof(buf), "O%d", wif_name_index ++ );
+    std::sprintf( buf, "O%d", wif_name_index ++ );
     return buf;
 }
 

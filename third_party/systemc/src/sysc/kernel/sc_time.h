@@ -34,22 +34,12 @@
 #include "sysc/datatypes/int/sc_nbdefs.h"
 #include "sysc/datatypes/fx/scfx_ieee.h"
 
-#include <atomic>
 #include <iostream>
 
-#include <string_view>
 
 namespace sc_core {
 
-// forward declarations
-
 class sc_simcontext;
-class sc_module;
-class sc_event_or_list;
-class sc_event_and_list;
-class sc_prim_channel;
-class sc_event;
-class SC_API sc_time_tuple;
 
 // friend operator declarations
 
@@ -60,28 +50,24 @@ class SC_API sc_time_tuple;
     const sc_time operator / ( const sc_time&, double );
     double        operator / ( const sc_time&, const sc_time& );
 
-// ----------------------------------------------------------------------------
-// Internal time representation
-//
-// Implementation defined
-// LRM: Time shall be represented internally as an unsigned
-// integer of at least 64 bits declared as sc_time::value_type.
-// ----------------------------------------------------------------------------
-
-#define SC_TIME_DT sc_dt::uint64
 
 // ----------------------------------------------------------------------------
 //  ENUM : sc_time_unit
 //
 //  Enumeration of time units.
-//  NOTE: From IEEE Std 1666-2023 onwards, enumeration constant values are
-//        implementation-defined. The constant values for SC_SEC, SC_MS,
-//        SC_US, SC_NS, SC_PS and SC_FS follow IEEE Std 1666-2011 to enable
-//        backwards compatibility.
 // ----------------------------------------------------------------------------
 
-enum sc_time_unit { SC_SEC = 5, SC_MS = 4, SC_US = 3, SC_NS = 2,
-                    SC_PS = 1, SC_FS = 0, SC_AS = -1, SC_ZS = -2, SC_YS = -3 };
+enum sc_time_unit
+{
+    SC_FS = 0,
+    SC_PS,
+    SC_NS,
+    SC_US,
+    SC_MS,
+    SC_SEC
+};
+
+class SC_API sc_time_tuple;
 
 // ----------------------------------------------------------------------------
 //  CLASS : sc_time
@@ -91,55 +77,44 @@ enum sc_time_unit { SC_SEC = 5, SC_MS = 4, SC_US = 3, SC_NS = 2,
 
 class SC_API sc_time
 {
-    friend class sc_module;
-    friend class sc_prim_channel;
-    friend class sc_event;
-    friend class sc_clock;
-
-    friend SC_API void next_trigger( const sc_time&, const sc_event_or_list&, sc_simcontext* );
-    friend SC_API void next_trigger( const sc_time&, const sc_event&, sc_simcontext* );
-    friend SC_API void next_trigger( const sc_time&, const sc_event_and_list&, sc_simcontext* );
-    friend SC_API void next_trigger( double v, sc_time_unit, sc_simcontext* );
-    friend SC_API void next_trigger( double v, sc_time_unit, const sc_event&, sc_simcontext* );
-    friend SC_API void next_trigger( double v, sc_time_unit, const sc_event_and_list&, sc_simcontext* );
-    friend SC_API void next_trigger( double v, sc_time_unit, const sc_event_or_list&, sc_simcontext* );
-    friend SC_API void wait( const sc_time&, sc_simcontext* );
-    friend SC_API void wait( const sc_time&, const sc_event&, sc_simcontext* );
-    friend SC_API void wait( const sc_time&, const sc_event_and_list&, sc_simcontext* );
-    friend SC_API void wait( double v, sc_time_unit, sc_simcontext* );
-    friend SC_API void wait( double v, sc_time_unit, const sc_event&, sc_simcontext* );
-    friend SC_API void wait( double v, sc_time_unit, const sc_event_and_list&, sc_simcontext* );
-    friend SC_API void wait( double v, sc_time_unit, const sc_event_or_list&, sc_simcontext* );
-
 public:
 
-    typedef SC_TIME_DT value_type;
+    typedef sc_dt::uint64 value_type;
 
     // constructors
 
-    constexpr sc_time() = default;
-    sc_time( double, sc_time_unit );
+    sc_time();
+    sc_time( const sc_time& );
 
-    // convert time object from string
-    explicit sc_time( std::string_view strv );
-    static sc_time from_string( std::string_view strv );
+    sc_time( double, sc_time_unit );
+    sc_time( double, sc_time_unit, sc_simcontext* );
+
+    // convert time unit from string
+    // "fs"/"SC_FS"->SC_FS, "ps"/"SC_PS"->SC_PS, "ns"/"SC_NS"->SC_NS, ...
+    sc_time( double, const char* unit );
+    sc_time( double, const char* unit, sc_simcontext* );
+
+    static sc_time from_value( value_type );
+    static sc_time from_seconds( double );
+    static sc_time from_string( const char * str );
 
     // deprecated, use from_value(v)
     sc_time( double, bool scale );
     sc_time( value_type, bool scale );
 
+    // assignment operator
+
+    sc_time& operator = ( const sc_time& );
+
+
     // conversion functions
 
-    value_type value() const;  // relative to the time resolution
+    value_type value() const;      // relative to the time resolution
     double to_double() const;  // relative to the time resolution
-    double to_seconds() const;
     double to_default_time_units() const;
+    double to_seconds() const;
     const std::string to_string() const;
 
-    static sc_time from_value( value_type );
-    static sc_time from_seconds( double );
-
-    static constexpr sc_time max();
 
     // relational operators
 
@@ -150,34 +125,33 @@ public:
     bool operator >  ( const sc_time& ) const;
     bool operator >= ( const sc_time& ) const;
 
+
     // arithmetic operators
 
     sc_time& operator += ( const sc_time& );
     sc_time& operator -= ( const sc_time& );
+
+    friend const sc_time operator + ( const sc_time&, const sc_time& );
+    friend const sc_time operator - ( const sc_time&, const sc_time& );
+
     sc_time& operator *= ( double );
     sc_time& operator /= ( double );
     sc_time& operator %= ( const sc_time& );
 
-    friend const sc_time operator + ( const sc_time&, const sc_time& );
-    friend const sc_time operator - ( const sc_time&, const sc_time& );
     friend const sc_time operator * ( const sc_time&, double );
     friend const sc_time operator * ( double, const sc_time& );
     friend const sc_time operator / ( const sc_time&, double );
     friend double        operator / ( const sc_time&, const sc_time& );
     friend const sc_time operator % ( const sc_time&, const sc_time& );
 
+
     // print function
 
     void print( ::std::ostream& os = std::cout ) const;
 
-private: // implementation-defined
-    struct max_time_tag {};
-    explicit constexpr sc_time( max_time_tag );
-
-    sc_time( double, sc_time_unit, sc_simcontext* );
-
 private:
-    value_type m_value{};
+
+    value_type m_value;
 };
 
 // ----------------------------------------------------------------------------
@@ -217,15 +191,26 @@ private:
     unsigned     m_offset;
 };
 
-// stream operator for printing
+// print operator
 
 inline ::std::ostream& operator << ( ::std::ostream&, const sc_time& );
 
+
 // IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
 
-inline constexpr sc_time SC_ZERO_TIME;
+extern SC_API const sc_time SC_ZERO_TIME;
 
 // constructors
+
+inline
+sc_time::sc_time()
+: m_value( 0 )
+{}
+
+inline
+sc_time::sc_time( const sc_time& t )
+: m_value( t.m_value )
+{}
 
 inline
 sc_time_tuple::sc_time_tuple( value_type v )
@@ -250,15 +235,15 @@ sc_time::from_seconds( double v )
     return sc_time( v, SC_SEC );
 }
 
-inline constexpr
-sc_time::sc_time( max_time_tag )
-  : m_value( ~value_type{} )
-{}
 
-inline constexpr
-sc_time sc_time::max()
+// assignment operator
+
+inline
+sc_time&
+sc_time::operator = ( const sc_time& t )
 {
-    return sc_time( max_time_tag{} );
+    m_value = t.m_value;
+    return *this;
 }
 
 
@@ -276,7 +261,7 @@ inline
 double
 sc_time::to_double() const  // relative to the time resolution
 {
-    return static_cast<double>( m_value );
+    return sc_dt::uint64_to_double( m_value );
 }
 
 
@@ -284,7 +269,7 @@ inline
 double
 sc_time_tuple::to_double() const // relative to the normalized time unit
 {
-    return static_cast<double>( m_value ) * m_offset;
+    return sc_dt::uint64_to_double( m_value ) * m_offset;
 }
 
 
@@ -379,7 +364,9 @@ inline
 sc_time&
 sc_time::operator *= ( double d )
 {
-    m_value = static_cast<sc_dt::int64>( static_cast<double>(m_value) * d + 0.5 );
+    // linux bug workaround; don't change next two lines
+    volatile double tmp = sc_dt::uint64_to_double( m_value ) * d + 0.5;
+    m_value = static_cast<sc_dt::int64>( tmp );
     return *this;
 }
 
@@ -387,7 +374,9 @@ inline
 sc_time&
 sc_time::operator /= ( double d )
 {
-    m_value = static_cast<sc_dt::int64>( static_cast<double>(m_value) / d + 0.5 );
+    // linux bug workaround; don't change next two lines
+    volatile double tmp = sc_dt::uint64_to_double( m_value ) / d + 0.5;
+    m_value = static_cast<sc_dt::int64>( tmp );
     return *this;
 }
 
@@ -438,7 +427,7 @@ operator % ( const sc_time& t1, const sc_time& t2 )
     return tmp %= t2;
 }
 
-// operator<< for printing
+// print operator
 
 inline
 ::std::ostream&
@@ -455,17 +444,17 @@ operator << ( ::std::ostream& os, const sc_time& t )
 //  Struct that holds the time resolution and default time unit.
 // ----------------------------------------------------------------------------
 
-struct sc_time_params
+struct SC_API sc_time_params
 {
-    double              time_resolution;  // in yocto seconds
-    unsigned            time_resolution_log10;
-    bool                time_resolution_specified;
-    std::atomic<bool>   time_resolution_fixed;
+    double time_resolution;		// in femto seconds
+    bool   time_resolution_specified;
+    bool   time_resolution_fixed;
 
     sc_time::value_type default_time_unit;		// in time resolution
     bool                default_time_unit_specified;
 
     sc_time_params();
+    ~sc_time_params();
 };
 
 

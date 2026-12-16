@@ -79,6 +79,8 @@ public:
     sc_core::sc_in<bool> pready;
     sc_core::sc_in<bool> pslverr;
 
+    SC_HAS_PROCESS(ApbTransactor);
+
     explicit ApbTransactor(sc_core::sc_module_name name,
                            WatchdogConfig watchdog_cfg = {})
         : sc_core::sc_module(name),

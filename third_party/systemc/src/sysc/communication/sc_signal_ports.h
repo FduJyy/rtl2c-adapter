@@ -36,6 +36,12 @@
 #include "sysc/datatypes/bit/sc_logic.h"
 #include "sysc/tracing/sc_trace.h"
 
+#if ! defined( SC_DISABLE_VIRTUAL_BIND )
+#  define SC_VIRTUAL_ virtual
+#else
+#  define SC_VIRTUAL_ /* non-virtual */
+#endif
+
 #if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
 #pragma warning(push)
 #pragma warning(disable: 4251) // DLL import for std::string
@@ -158,10 +164,10 @@ public:
 
     // bind to in interface
 
-    virtual void bind( const in_if_type& interface_ )
+    SC_VIRTUAL_ void bind( const in_if_type& interface_ )
 	{ sc_port_base::bind( const_cast<in_if_type&>( interface_ ) ); }
 
-    virtual void bind( in_if_type& interface_ )
+    SC_VIRTUAL_ void bind( in_if_type& interface_ )
 	{ this->bind( const_cast<const in_if_type&>( interface_ ) ); }
 
     void operator () ( const in_if_type& interface_ )
@@ -170,7 +176,7 @@ public:
 
     // bind to parent in port
 
-    virtual void bind( in_port_type& parent_ )
+    SC_VIRTUAL_ void bind( in_port_type& parent_ )
         { sc_port_base::bind( parent_ ); }
 
     void operator () ( in_port_type& parent_ )
@@ -179,7 +185,7 @@ public:
 
     // bind to parent inout port
 
-    virtual void bind( inout_port_type& parent_ )
+    SC_VIRTUAL_ void bind( inout_port_type& parent_ )
 	{ sc_port_base::bind( parent_ ); }
 
     void operator () ( inout_port_type& parent_ )
@@ -219,8 +225,12 @@ public:
 
     sc_event_finder& value_changed() const
     {
-        return sc_event_finder::cached_create
-                ( m_change_finder_p, *this, &in_if_type::value_changed_event );
+        if ( !m_change_finder_p )
+	{
+	    m_change_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::value_changed_event );
+	}
+	return *m_change_finder_p;
     }
 
 
@@ -256,7 +266,7 @@ protected:
     //  - should only be called, when using sc_port_b explicitly
     //  - errors are detected during elaboration
 
-    virtual void bind( base_port_type& parent_ )
+    SC_VIRTUAL_ void bind( base_port_type& parent_ )
         { sc_port_base::bind( parent_ ); }
 
 
@@ -479,10 +489,10 @@ public:
 
     // bind to in interface
 
-    virtual void bind( const in_if_type& interface_ )
+    SC_VIRTUAL_ void bind( const in_if_type& interface_ )
 	{ sc_port_base::bind( const_cast<in_if_type&>( interface_ ) ); }
 
-    virtual void bind( in_if_type& interface_ )
+    SC_VIRTUAL_ void bind( in_if_type& interface_ )
 	{ this->bind( const_cast<const in_if_type&>( interface_ ) ); }
 
     void operator () ( const in_if_type& interface_ )
@@ -491,7 +501,7 @@ public:
 
     // bind to parent in port
 
-    virtual void bind( in_port_type& parent_ )
+    SC_VIRTUAL_ void bind( in_port_type& parent_ )
         { sc_port_base::bind( parent_ ); }
 
     void operator () ( in_port_type& parent_ )
@@ -500,7 +510,7 @@ public:
 
     // bind to parent inout port
 
-    virtual void bind( inout_port_type& parent_ )
+    SC_VIRTUAL_ void bind( inout_port_type& parent_ )
 	{ sc_port_base::bind( parent_ ); }
 
     void operator () ( inout_port_type& parent_ )
@@ -544,16 +554,24 @@ public:
 
     sc_event_finder& pos() const
     {
-        return sc_event_finder::cached_create
-                ( m_pos_finder_p, *this, &in_if_type::posedge_event );
+        if ( !m_pos_finder_p )
+	{
+	    m_pos_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::posedge_event );
+	}
+	return *m_pos_finder_p;
     }
 
     // use for negative edge sensitivity
 
     sc_event_finder& neg() const
     {
-        return sc_event_finder::cached_create
-                ( m_neg_finder_p, *this, &in_if_type::negedge_event );
+        if ( !m_neg_finder_p )
+	{
+	    m_neg_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::negedge_event );
+	}
+	return *m_neg_finder_p;
     }
 
 
@@ -576,8 +594,12 @@ public:
 
     sc_event_finder& value_changed() const
     {
-        return sc_event_finder::cached_create
-                ( m_change_finder_p, *this, &in_if_type::value_changed_event );
+        if ( !m_change_finder_p )
+	{
+	    m_change_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::value_changed_event );
+	}
+	return *m_change_finder_p;
     }
 
 
@@ -613,7 +635,7 @@ protected:
     //  - should only be called, when using sc_port_b explicitly
     //  - errors are detected during elaboration
 
-    virtual void bind( base_port_type& parent_ )
+    SC_VIRTUAL_ void bind( base_port_type& parent_ )
         { sc_port_base::bind( parent_ ); }
 
 private:
@@ -736,10 +758,10 @@ public:
 
     // bind to in interface
 
-    virtual void bind( const in_if_type& interface_ )
+    SC_VIRTUAL_ void bind( const in_if_type& interface_ )
 	{ sc_port_base::bind( const_cast<in_if_type&>( interface_ ) ); }
 
-    virtual void bind( in_if_type& interface_ )
+    SC_VIRTUAL_ void bind( in_if_type& interface_ )
 	{ this->bind( const_cast<const in_if_type&>( interface_ ) ); }
 
     void operator () ( const in_if_type& interface_ )
@@ -748,7 +770,7 @@ public:
 
     // bind to parent in port
 
-    virtual void bind( in_port_type& parent_ )
+    SC_VIRTUAL_ void bind( in_port_type& parent_ )
         { sc_port_base::bind( parent_ ); }
 
     void operator () ( in_port_type& parent_ )
@@ -757,7 +779,7 @@ public:
 
     // bind to parent inout port
 
-    virtual void bind( inout_port_type& parent_ )
+    SC_VIRTUAL_ void bind( inout_port_type& parent_ )
 	{ sc_port_base::bind( parent_ ); }
 
     void operator () ( inout_port_type& parent_ )
@@ -801,16 +823,24 @@ public:
 
     sc_event_finder& pos() const
     {
-        return sc_event_finder::cached_create
-                ( m_pos_finder_p, *this, &in_if_type::posedge_event );
+        if ( !m_pos_finder_p )
+	{
+	    m_pos_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::posedge_event );
+	}
+	return *m_pos_finder_p;
     }
 
     // use for negative edge sensitivity
 
     sc_event_finder& neg() const
     {
-        return sc_event_finder::cached_create
-                ( m_neg_finder_p, *this, &in_if_type::negedge_event );
+        if ( !m_neg_finder_p )
+	{
+	    m_neg_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::negedge_event );
+	}
+	return *m_neg_finder_p;
     }
 
 
@@ -833,8 +863,12 @@ public:
 
     sc_event_finder& value_changed() const
     {
-        return sc_event_finder::cached_create
-                ( m_change_finder_p, *this, &in_if_type::value_changed_event );
+        if ( !m_change_finder_p )
+	{
+	    m_change_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::value_changed_event );
+	}
+	return *m_change_finder_p;
     }
 
 
@@ -870,7 +904,7 @@ protected:
     //  - should only be called, when using sc_port_b explicitly
     //  - errors are detected during elaboration
 
-    virtual void bind( base_port_type& parent_ )
+    SC_VIRTUAL_ void bind( base_port_type& parent_ )
         { sc_port_base::bind( parent_ ); }
 
 private:
@@ -1001,22 +1035,22 @@ public:
     // write the new value
 
     void write( const data_type& value_ )
-      { (*this)->write( value_ ); }
+	{ (*this)->write( value_ ); }
 
     this_type& operator = ( const data_type& value_ )
-      { write( value_ ); return *this; }
+	{ (*this)->write( value_ ); return *this; }
 
     this_type& operator = ( const in_if_type& interface_ )
-      { return *this = interface_.read(); }
+	{ (*this)->write( interface_.read() ); return *this; }
 
     this_type& operator = ( const in_port_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
     this_type& operator = ( const inout_port_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
     this_type& operator = ( const this_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
 
     // set initial value (can also be called when port is not bound yet)
@@ -1038,8 +1072,12 @@ public:
 
     sc_event_finder& value_changed() const
     {
-        return sc_event_finder::cached_create
-                ( m_change_finder_p, *this, &in_if_type::value_changed_event );
+        if ( !m_change_finder_p )
+	{
+	    m_change_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::value_changed_event );
+	}
+	return *m_change_finder_p;
     }
 
     virtual const char* kind() const
@@ -1296,16 +1334,24 @@ public:
 
     sc_event_finder& pos() const
     {
-        return sc_event_finder::cached_create
-                ( m_pos_finder_p, *this, &in_if_type::posedge_event );
+        if ( !m_pos_finder_p )
+	{
+	    m_pos_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::posedge_event );
+	}
+	return *m_pos_finder_p;
     }
 
     // use for negative edge sensitivity
 
     sc_event_finder& neg() const
     {
-        return sc_event_finder::cached_create
-                ( m_neg_finder_p, *this, &in_if_type::negedge_event );
+        if ( !m_neg_finder_p )
+	{
+	    m_neg_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::negedge_event );
+	}
+	return *m_neg_finder_p;
     }
 
 
@@ -1327,22 +1373,22 @@ public:
     // write the new value
 
     void write( const data_type& value_ )
-      { (*this)->write( value_ ); }
+	{ (*this)->write( value_ ); }
 
     this_type& operator = ( const data_type& value_ )
-      { write( value_ ); return *this; }
+	{ (*this)->write( value_ ); return *this; }
 
     this_type& operator = ( const in_if_type& interface_ )
-      { return *this = interface_.read(); }
+	{ (*this)->write( interface_.read() ); return *this; }
 
     this_type& operator = ( const in_port_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
     this_type& operator = ( const inout_port_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
     this_type& operator = ( const this_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
 
     // set initial value (can also be called when port is not bound yet)
@@ -1364,8 +1410,12 @@ public:
 
     sc_event_finder& value_changed() const
     {
-        return sc_event_finder::cached_create
-                ( m_change_finder_p, *this, &in_if_type::value_changed_event );
+        if ( !m_change_finder_p )
+	{
+	    m_change_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::value_changed_event );
+	}
+	return *m_change_finder_p;
     }
 
     virtual const char* kind() const
@@ -1522,16 +1572,24 @@ public:
 
     sc_event_finder& pos() const
     {
-        return sc_event_finder::cached_create
-                ( m_pos_finder_p, *this, &in_if_type::posedge_event );
+        if ( !m_pos_finder_p )
+	{
+	    m_pos_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::posedge_event );
+	}
+	return *m_pos_finder_p;
     }
 
     // use for negative edge sensitivity
 
     sc_event_finder& neg() const
     {
-        return sc_event_finder::cached_create
-                ( m_neg_finder_p, *this, &in_if_type::negedge_event );
+        if ( !m_neg_finder_p )
+	{
+	    m_neg_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::negedge_event );
+	}
+	return *m_neg_finder_p;
     }
 
 
@@ -1553,22 +1611,22 @@ public:
     // write the new value
 
     void write( const data_type& value_ )
-      { (*this)->write( value_ ); }
+	{ (*this)->write( value_ ); }
 
     this_type& operator = ( const data_type& value_ )
-      { write( value_ ); return *this; }
+	{ (*this)->write( value_ ); return *this; }
 
     this_type& operator = ( const in_if_type& interface_ )
-      { return *this = interface_.read(); }
+	{ (*this)->write( interface_.read() ); return *this; }
 
     this_type& operator = ( const in_port_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
     this_type& operator = ( const inout_port_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
     this_type& operator = ( const this_type& port_ )
-      { return *this = port_->read(); }
+	{ (*this)->write( port_->read() ); return *this; }
 
 
     // set initial value (can also be called when port is not bound yet)
@@ -1590,8 +1648,12 @@ public:
 
     sc_event_finder& value_changed() const
     {
-        return sc_event_finder::cached_create
-                ( m_change_finder_p, *this, &in_if_type::value_changed_event );
+        if ( !m_change_finder_p )
+	{
+	    m_change_finder_p = new sc_event_finder_t<in_if_type>(
+	        *this, &in_if_type::value_changed_event );
+	}
+        return *m_change_finder_p;
     }
 
     virtual const char* kind() const
@@ -1706,9 +1768,20 @@ public:
 
     // write the new value
 
-    using base_type::operator=;
+    this_type& operator = ( const data_type& value_ )
+	{ (*this)->write( value_ ); return *this; }
+
+    this_type& operator = ( const in_if_type& interface_ )
+	{ (*this)->write( interface_.read() ); return *this; }
+
+    this_type& operator = ( const in_port_type& port_ )
+	{ (*this)->write( port_->read() ); return *this; }
+
+    this_type& operator = ( const inout_port_type& port_ )
+	{ (*this)->write( port_->read() ); return *this; }
+
     this_type& operator = ( const this_type& port_ )
-      { base_type::operator=(port_); return *this; }
+	{ (*this)->write( port_->read() ); return *this; }
 
     virtual const char* kind() const
         { return "sc_out"; }
@@ -1763,6 +1836,8 @@ sc_trace( sc_trace_file* tf, const sc_inout<T>& port,
 }
 
 } // namespace sc_core
+
+#undef SC_VIRTUAL_
 
 #if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
 #pragma warning(pop)

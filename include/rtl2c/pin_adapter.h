@@ -20,9 +20,6 @@ template <int W>
 struct is_sc_bv<sc_dt::sc_bv<W>> : std::true_type {};
 
 template <typename T>
-inline constexpr bool is_sc_bv_v = is_sc_bv<T>::value;
-
-template <typename T>
 struct sc_bv_width : std::integral_constant<int, 0> {};
 
 template <int W>
@@ -35,17 +32,17 @@ template <int W>
 struct is_sc_uint<sc_dt::sc_uint<W>> : std::true_type {};
 
 template <typename T>
-inline constexpr bool is_sc_uint_v = is_sc_uint<T>::value;
-
-template <typename T>
 struct sc_uint_width : std::integral_constant<int, 0> {};
 
 template <int W>
 struct sc_uint_width<sc_dt::sc_uint<W>> : std::integral_constant<int, W> {};
 
 template <typename T>
-inline constexpr bool is_unsigned_int_v =
-    std::is_integral_v<T> && std::is_unsigned_v<T> && !std::is_same_v<T, bool>;
+struct is_unsigned_int
+    : std::integral_constant<bool,
+                             std::is_integral<T>::value &&
+                                 std::is_unsigned<T>::value &&
+                                 !std::is_same<T, bool>::value> {};
 
 inline void warn_nonzero_upper_bits(const char* sig_name,
                                     uint64_t raw_val,
@@ -64,18 +61,223 @@ inline uint64_t mask_for_width(int width) {
     return (uint64_t{1} << width) - 1;
 }
 
-template <typename T>
-inline bool to_bool_bit(const T& v) {
-    if constexpr (std::is_same_v<T, bool>) {
-        return v;
-    } else if constexpr (is_sc_bv_v<T>) {
-        return v.get_bit(0) != 0;
-    } else if constexpr (is_sc_uint_v<T>) {
-        return (v.to_uint64() & 1ULL) != 0;
-    } else {
-        return (static_cast<uint64_t>(v) & 1ULL) != 0;
-    }
+// Extract bit 0 for edge detection across heterogeneous pin types (C++14 SFINAE)
+inline bool to_bool_bit(bool v) { return v; }
+
+template <int W>
+inline bool to_bool_bit(const sc_dt::sc_bv<W>& v) {
+    return v.get_bit(0) != 0;
 }
+
+template <int W>
+inline bool to_bool_bit(const sc_dt::sc_uint<W>& v) {
+    return (v.to_uint64() & 1ULL) != 0;
+}
+
+template <typename T, std::enable_if_t<is_unsigned_int<T>::value, int> = 0>
+inline bool to_bool_bit(T v) {
+    return (static_cast<uint64_t>(v) & 1ULL) != 0;
+}
+
+// Primary template (unsupported conversion triggers clear static_assert)
+template <typename SrcT, typename DstT, typename Enable = void>
+struct PinConverter {
+    static DstT convert(const SrcT&, const char*, bool) {
+        static_assert(!std::is_same<SrcT, SrcT>::value,
+                      "PinAdapter: unsupported pin type conversion");
+        return DstT{};
+    }
+};
+
+// Identity
+template <typename T>
+struct PinConverter<T, T, void> {
+    static T convert(const T& src, const char*, bool) { return src; }
+};
+
+// sc_bv<W> -> unsigned integer (uint8_t / uint16_t / uint32_t / uint64_t)
+template <int W, typename DstT>
+struct PinConverter<sc_dt::sc_bv<W>,
+                    DstT,
+                    std::enable_if_t<is_unsigned_int<DstT>::value>> {
+    static DstT convert(const sc_dt::sc_bv<W>& src, const char*, bool) {
+        constexpr int DstBits = static_cast<int>(sizeof(DstT) * 8);
+        static_assert(W <= DstBits,
+                      "PinAdapter: sc_bv<W> is wider than destination integer type; "
+                      "refusing silent truncation");
+        return to_uint_impl(src, std::integral_constant<bool, (W <= 32)>{});
+    }
+
+private:
+    static DstT to_uint_impl(const sc_dt::sc_bv<W>& src, std::true_type) {
+        return static_cast<DstT>(src.to_uint());
+    }
+    static DstT to_uint_impl(const sc_dt::sc_bv<W>& src, std::false_type) {
+        return static_cast<DstT>(src.to_uint64());
+    }
+};
+
+// unsigned integer -> sc_bv<W>
+template <typename SrcT, int W>
+struct PinConverter<SrcT,
+                    sc_dt::sc_bv<W>,
+                    std::enable_if_t<is_unsigned_int<SrcT>::value>> {
+    static sc_dt::sc_bv<W> convert(const SrcT& src,
+                                   const char* sig_name,
+                                   bool strict_upper_bits) {
+        constexpr int SrcBits = static_cast<int>(sizeof(SrcT) * 8);
+        const uint64_t raw = static_cast<uint64_t>(src);
+        return from_u64_impl(
+            raw, sig_name, strict_upper_bits,
+            std::integral_constant<int, (W < SrcBits) ? 0 : ((W <= 64) ? 1 : 2)>{});
+    }
+
+private:
+    static sc_dt::sc_bv<W> from_u64_impl(uint64_t raw,
+                                         const char* sig_name,
+                                         bool strict_upper_bits,
+                                         std::integral_constant<int, 0>) {
+        const uint64_t mask = mask_for_width(W);
+        if (strict_upper_bits && (raw & ~mask) != 0) {
+            warn_nonzero_upper_bits(sig_name, raw, W);
+        }
+        return sc_dt::sc_bv<W>(static_cast<sc_dt::uint64>(raw & mask));
+    }
+
+    static sc_dt::sc_bv<W> from_u64_impl(uint64_t raw,
+                                         const char*,
+                                         bool,
+                                         std::integral_constant<int, 1>) {
+        return sc_dt::sc_bv<W>(static_cast<sc_dt::uint64>(raw));
+    }
+
+    static sc_dt::sc_bv<W> from_u64_impl(uint64_t raw,
+                                         const char*,
+                                         bool,
+                                         std::integral_constant<int, 2>) {
+        constexpr int SrcBits = static_cast<int>(sizeof(SrcT) * 8);
+        sc_dt::sc_bv<W> out = 0;
+        out.range(SrcBits - 1, 0) = static_cast<sc_dt::uint64>(raw);
+        return out;
+    }
+};
+
+// sc_bv<W> -> bool (only W == 1 allowed)
+template <int W>
+struct PinConverter<sc_dt::sc_bv<W>, bool, void> {
+    static bool convert(const sc_dt::sc_bv<W>& src, const char*, bool) {
+        static_assert(W == 1, "PinAdapter: only sc_bv<1> can convert to bool");
+        return src.get_bit(0) != 0;
+    }
+};
+
+// bool -> sc_bv<W> (only W == 1 allowed)
+template <int W>
+struct PinConverter<bool, sc_dt::sc_bv<W>, void> {
+    static sc_dt::sc_bv<W> convert(bool src, const char*, bool) {
+        static_assert(W == 1, "PinAdapter: bool can only convert to sc_bv<1>");
+        return sc_dt::sc_bv<W>(src ? 1 : 0);
+    }
+};
+
+// bool -> unsigned integer
+template <typename DstT>
+struct PinConverter<bool, DstT, std::enable_if_t<is_unsigned_int<DstT>::value>> {
+    static DstT convert(bool src, const char*, bool) {
+        return static_cast<DstT>(src ? 1 : 0);
+    }
+};
+
+// unsigned integer -> bool
+template <typename SrcT>
+struct PinConverter<SrcT, bool, std::enable_if_t<is_unsigned_int<SrcT>::value>> {
+    static bool convert(SrcT src, const char* sig_name, bool strict_upper_bits) {
+        const uint64_t raw = static_cast<uint64_t>(src);
+        if (strict_upper_bits && (raw & ~uint64_t{1}) != 0) {
+            warn_nonzero_upper_bits(sig_name, raw, 1);
+        }
+        return (raw & 1ULL) != 0;
+    }
+};
+
+// sc_bv<W1> -> sc_bv<W2> (W1 != W2)
+template <int W1, int W2>
+struct PinConverter<sc_dt::sc_bv<W1>,
+                    sc_dt::sc_bv<W2>,
+                    std::enable_if_t<W1 != W2>> {
+    static sc_dt::sc_bv<W2> convert(const sc_dt::sc_bv<W1>&, const char*, bool) {
+        static_assert(W1 == W2, "PinAdapter: sc_bv<W1> -> sc_bv<W2> width mismatch");
+        return sc_dt::sc_bv<W2>(0);
+    }
+};
+
+// sc_uint<W1> -> sc_bv<W2>
+template <int W1, int W2>
+struct PinConverter<sc_dt::sc_uint<W1>, sc_dt::sc_bv<W2>, void> {
+    static sc_dt::sc_bv<W2> convert(const sc_dt::sc_uint<W1>& src, const char*, bool) {
+        static_assert(W1 == W2, "PinAdapter: sc_uint<W> -> sc_bv<W> width mismatch");
+        return sc_dt::sc_bv<W2>(src.to_uint64());
+    }
+};
+
+// sc_bv<W1> -> sc_uint<W2>
+template <int W1, int W2>
+struct PinConverter<sc_dt::sc_bv<W1>, sc_dt::sc_uint<W2>, void> {
+    static sc_dt::sc_uint<W2> convert(const sc_dt::sc_bv<W1>& src, const char*, bool) {
+        static_assert(W1 == W2, "PinAdapter: sc_bv<W> -> sc_uint<W> width mismatch");
+        return sc_dt::sc_uint<W2>(src.to_uint64());
+    }
+};
+
+// sc_uint<W> -> unsigned integer
+template <int W, typename DstT>
+struct PinConverter<sc_dt::sc_uint<W>,
+                    DstT,
+                    std::enable_if_t<is_unsigned_int<DstT>::value>> {
+    static DstT convert(const sc_dt::sc_uint<W>& src, const char*, bool) {
+        constexpr int DstBits = static_cast<int>(sizeof(DstT) * 8);
+        static_assert(W <= DstBits,
+                      "PinAdapter: sc_uint<W> is wider than destination integer type");
+        return static_cast<DstT>(src.to_uint64());
+    }
+};
+
+// unsigned integer -> sc_uint<W>
+template <typename SrcT, int W>
+struct PinConverter<SrcT,
+                    sc_dt::sc_uint<W>,
+                    std::enable_if_t<is_unsigned_int<SrcT>::value>> {
+    static sc_dt::sc_uint<W> convert(SrcT src,
+                                     const char* sig_name,
+                                     bool strict_upper_bits) {
+        constexpr int SrcBits = static_cast<int>(sizeof(SrcT) * 8);
+        const uint64_t raw = static_cast<uint64_t>(src);
+        if (W < SrcBits) {
+            const uint64_t mask = mask_for_width(W);
+            if (strict_upper_bits && (raw & ~mask) != 0) {
+                warn_nonzero_upper_bits(sig_name, raw, W);
+            }
+            return sc_dt::sc_uint<W>(raw & mask);
+        }
+        return sc_dt::sc_uint<W>(raw);
+    }
+};
+
+// unsigned integer -> different unsigned integer
+template <typename SrcT, typename DstT>
+struct PinConverter<SrcT,
+                    DstT,
+                    std::enable_if_t<is_unsigned_int<SrcT>::value &&
+                                     is_unsigned_int<DstT>::value &&
+                                     !std::is_same<SrcT, DstT>::value>> {
+    static DstT convert(SrcT src, const char*, bool) {
+        constexpr int SrcBits = static_cast<int>(sizeof(SrcT) * 8);
+        constexpr int DstBits = static_cast<int>(sizeof(DstT) * 8);
+        static_assert(SrcBits <= DstBits,
+                      "PinAdapter: integer narrowing conversion refused");
+        return static_cast<DstT>(src);
+    }
+};
 
 }  // namespace detail
 
@@ -86,122 +288,7 @@ template <typename SrcT, typename DstT>
 inline DstT convert_pin(const SrcT& src,
                         const char* sig_name = nullptr,
                         bool strict_upper_bits = true) {
-    if constexpr (std::is_same_v<SrcT, DstT>) {
-        return src;
-    }
-    // sc_bv<W> -> unsigned integer (uint8_t / uint16_t / uint32_t / uint64_t)
-    else if constexpr (detail::is_sc_bv_v<SrcT> && detail::is_unsigned_int_v<DstT>) {
-        constexpr int W = detail::sc_bv_width<SrcT>::value;
-        constexpr int DstBits = static_cast<int>(sizeof(DstT) * 8);
-        static_assert(W <= DstBits,
-                      "PinAdapter: sc_bv<W> is wider than destination integer type; "
-                      "refusing silent truncation");
-        if constexpr (W <= 32) {
-            return static_cast<DstT>(src.to_uint());
-        } else {
-            return static_cast<DstT>(src.to_uint64());
-        }
-    }
-    // unsigned integer -> sc_bv<W>
-    else if constexpr (detail::is_unsigned_int_v<SrcT> && detail::is_sc_bv_v<DstT>) {
-        constexpr int W = detail::sc_bv_width<DstT>::value;
-        constexpr int SrcBits = static_cast<int>(sizeof(SrcT) * 8);
-        const uint64_t raw = static_cast<uint64_t>(src);
-        if constexpr (W < SrcBits) {
-            const uint64_t mask = detail::mask_for_width(W);
-            if (strict_upper_bits && (raw & ~mask) != 0) {
-                detail::warn_nonzero_upper_bits(sig_name, raw, W);
-            }
-            return DstT(static_cast<sc_dt::uint64>(raw & mask));
-        } else if constexpr (W <= 64) {
-            return DstT(static_cast<sc_dt::uint64>(raw));
-        } else {
-            DstT out = 0;
-            out.range(SrcBits - 1, 0) = static_cast<sc_dt::uint64>(raw);
-            return out;
-        }
-    }
-    // sc_bv<1> -> bool
-    else if constexpr (detail::is_sc_bv_v<SrcT> && std::is_same_v<DstT, bool>) {
-        constexpr int W = detail::sc_bv_width<SrcT>::value;
-        static_assert(W == 1,
-                      "PinAdapter: only sc_bv<1> can convert to bool");
-        return src.get_bit(0) != 0;
-    }
-    // bool -> sc_bv<1>
-    else if constexpr (std::is_same_v<SrcT, bool> && detail::is_sc_bv_v<DstT>) {
-        constexpr int W = detail::sc_bv_width<DstT>::value;
-        static_assert(W == 1,
-                      "PinAdapter: bool can only convert to sc_bv<1>");
-        return DstT(src ? 1 : 0);
-    }
-    // bool -> unsigned integer
-    else if constexpr (std::is_same_v<SrcT, bool> && detail::is_unsigned_int_v<DstT>) {
-        return static_cast<DstT>(src ? 1 : 0);
-    }
-    // unsigned integer -> bool
-    else if constexpr (detail::is_unsigned_int_v<SrcT> && std::is_same_v<DstT, bool>) {
-        const uint64_t raw = static_cast<uint64_t>(src);
-        if (strict_upper_bits && (raw & ~uint64_t{1}) != 0) {
-            detail::warn_nonzero_upper_bits(sig_name, raw, 1);
-        }
-        return (raw & 1ULL) != 0;
-    }
-    // sc_bv<W1> -> sc_bv<W2>
-    else if constexpr (detail::is_sc_bv_v<SrcT> && detail::is_sc_bv_v<DstT>) {
-        constexpr int W1 = detail::sc_bv_width<SrcT>::value;
-        constexpr int W2 = detail::sc_bv_width<DstT>::value;
-        static_assert(W1 == W2,
-                      "PinAdapter: sc_bv<W1> -> sc_bv<W2> width mismatch");
-        return src;
-    }
-    // sc_uint<W> <-> sc_bv<W>
-    else if constexpr (detail::is_sc_uint_v<SrcT> && detail::is_sc_bv_v<DstT>) {
-        constexpr int W1 = detail::sc_uint_width<SrcT>::value;
-        constexpr int W2 = detail::sc_bv_width<DstT>::value;
-        static_assert(W1 == W2,
-                      "PinAdapter: sc_uint<W> -> sc_bv<W> width mismatch");
-        return DstT(src.to_uint64());
-    } else if constexpr (detail::is_sc_bv_v<SrcT> && detail::is_sc_uint_v<DstT>) {
-        constexpr int W1 = detail::sc_bv_width<SrcT>::value;
-        constexpr int W2 = detail::sc_uint_width<DstT>::value;
-        static_assert(W1 == W2,
-                      "PinAdapter: sc_bv<W> -> sc_uint<W> width mismatch");
-        return DstT(src.to_uint64());
-    }
-    // sc_uint<W> <-> unsigned integer
-    else if constexpr (detail::is_sc_uint_v<SrcT> && detail::is_unsigned_int_v<DstT>) {
-        constexpr int W = detail::sc_uint_width<SrcT>::value;
-        constexpr int DstBits = static_cast<int>(sizeof(DstT) * 8);
-        static_assert(W <= DstBits,
-                      "PinAdapter: sc_uint<W> is wider than destination integer type");
-        return static_cast<DstT>(src.to_uint64());
-    } else if constexpr (detail::is_unsigned_int_v<SrcT> && detail::is_sc_uint_v<DstT>) {
-        constexpr int W = detail::sc_uint_width<DstT>::value;
-        constexpr int SrcBits = static_cast<int>(sizeof(SrcT) * 8);
-        const uint64_t raw = static_cast<uint64_t>(src);
-        if constexpr (W < SrcBits) {
-            const uint64_t mask = detail::mask_for_width(W);
-            if (strict_upper_bits && (raw & ~mask) != 0) {
-                detail::warn_nonzero_upper_bits(sig_name, raw, W);
-            }
-            return DstT(raw & mask);
-        } else {
-            return DstT(raw);
-        }
-    }
-    // unsigned integer <-> unsigned integer
-    else if constexpr (detail::is_unsigned_int_v<SrcT> && detail::is_unsigned_int_v<DstT>) {
-        constexpr int SrcBits = static_cast<int>(sizeof(SrcT) * 8);
-        constexpr int DstBits = static_cast<int>(sizeof(DstT) * 8);
-        static_assert(SrcBits <= DstBits,
-                      "PinAdapter: integer narrowing conversion refused");
-        return static_cast<DstT>(src);
-    } else {
-        static_assert(!std::is_same_v<SrcT, SrcT>,
-                      "PinAdapter: unsupported pin type conversion");
-        return DstT{};
-    }
+    return detail::PinConverter<SrcT, DstT>::convert(src, sig_name, strict_upper_bits);
 }
 
 // -----------------------------------------------------------------------------
@@ -268,7 +355,7 @@ protected:
             m_change_delta = sc_core::sc_delta_count() + 1;
             m_change_event.notify(sc_core::SC_ZERO_TIME);
 
-            if constexpr (std::is_same_v<WriterT, bool> || std::is_same_v<ReaderT, bool>) {
+            if (std::is_same<WriterT, bool>::value || std::is_same<ReaderT, bool>::value) {
                 if (!old_bit && new_bit) {
                     m_posedge_delta = m_change_delta;
                     m_posedge_event.notify(sc_core::SC_ZERO_TIME);
@@ -307,7 +394,7 @@ private:
     };
 
     template <typename T>
-    class WriterProxy<T, std::enable_if_t<std::is_same_v<T, bool>>>
+    class WriterProxy<T, std::enable_if_t<std::is_same<T, bool>::value>>
         : public sc_core::sc_signal_inout_if<bool> {
     public:
         explicit WriterProxy(DualTypedSignal& owner) : m_owner(owner) {}
@@ -356,7 +443,7 @@ private:
     };
 
     template <typename T>
-    class ReaderProxy<T, std::enable_if_t<std::is_same_v<T, bool>>>
+    class ReaderProxy<T, std::enable_if_t<std::is_same<T, bool>::value>>
         : public sc_core::sc_signal_in_if<bool> {
     public:
         explicit ReaderProxy(DualTypedSignal& owner) : m_owner(owner) {}
@@ -421,43 +508,55 @@ public:
     const std::string& pin_name() const { return m_name; }
 
     // Bridge drives (sc_out<BridgeT>) -> DUT receives (sc_in<DutT>)
-    template <typename DutT>
+    template <typename DutT,
+              std::enable_if_t<std::is_same<BridgeT, DutT>::value, int> = 0>
+    void bind_from_bridge(sc_core::sc_out<BridgeT>& bridge_port,
+                          sc_core::sc_in<DutT>& dut_port,
+                          bool /*strict_upper_bits*/ = true) {
+        assert_not_bound();
+        auto link = std::make_unique<DirectLink>(m_channel_name.c_str(), BridgeT{});
+        bridge_port.bind(link->sig);
+        dut_port.bind(link->sig);
+        m_link = std::move(link);
+    }
+
+    template <typename DutT,
+              std::enable_if_t<!std::is_same<BridgeT, DutT>::value, int> = 0>
     void bind_from_bridge(sc_core::sc_out<BridgeT>& bridge_port,
                           sc_core::sc_in<DutT>& dut_port,
                           bool strict_upper_bits = true) {
         assert_not_bound();
-        if constexpr (std::is_same_v<BridgeT, DutT>) {
-            auto link = std::make_unique<DirectLink>(m_channel_name.c_str(), BridgeT{});
-            bridge_port.bind(link->sig);
-            dut_port.bind(link->sig);
-            m_link = std::move(link);
-        } else {
-            auto link = std::make_unique<FromBridgeLink<DutT>>(
-                m_channel_name.c_str(), BridgeT{}, strict_upper_bits);
-            bridge_port.bind(link->sig.writer_if());
-            dut_port.bind(link->sig.reader_if());
-            m_link = std::move(link);
-        }
+        auto link = std::make_unique<FromBridgeLink<DutT>>(
+            m_channel_name.c_str(), BridgeT{}, strict_upper_bits);
+        bridge_port.bind(link->sig.writer_if());
+        dut_port.bind(link->sig.reader_if());
+        m_link = std::move(link);
     }
 
     // DUT drives (sc_out<DutT>) -> Bridge receives (sc_in<BridgeT>)
-    template <typename DutT>
+    template <typename DutT,
+              std::enable_if_t<std::is_same<BridgeT, DutT>::value, int> = 0>
+    void bind_to_bridge(sc_core::sc_in<BridgeT>& bridge_port,
+                        sc_core::sc_out<DutT>& dut_port,
+                        bool /*strict_upper_bits*/ = true) {
+        assert_not_bound();
+        auto link = std::make_unique<DirectLink>(m_channel_name.c_str(), BridgeT{});
+        dut_port.bind(link->sig);
+        bridge_port.bind(link->sig);
+        m_link = std::move(link);
+    }
+
+    template <typename DutT,
+              std::enable_if_t<!std::is_same<BridgeT, DutT>::value, int> = 0>
     void bind_to_bridge(sc_core::sc_in<BridgeT>& bridge_port,
                         sc_core::sc_out<DutT>& dut_port,
                         bool strict_upper_bits = true) {
         assert_not_bound();
-        if constexpr (std::is_same_v<BridgeT, DutT>) {
-            auto link = std::make_unique<DirectLink>(m_channel_name.c_str(), BridgeT{});
-            dut_port.bind(link->sig);
-            bridge_port.bind(link->sig);
-            m_link = std::move(link);
-        } else {
-            auto link = std::make_unique<ToBridgeLink<DutT>>(
-                m_channel_name.c_str(), DutT{}, strict_upper_bits);
-            dut_port.bind(link->sig.writer_if());
-            bridge_port.bind(link->sig.reader_if());
-            m_link = std::move(link);
-        }
+        auto link = std::make_unique<ToBridgeLink<DutT>>(
+            m_channel_name.c_str(), DutT{}, strict_upper_bits);
+        dut_port.bind(link->sig.writer_if());
+        bridge_port.bind(link->sig.reader_if());
+        m_link = std::move(link);
     }
 
     // Tie-off for an unbound Bridge output (sink)

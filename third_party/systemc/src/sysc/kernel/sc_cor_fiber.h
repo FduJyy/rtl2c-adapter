@@ -100,7 +100,7 @@ private:
 //  Coroutine package class implemented with QuickThreads.
 // ----------------------------------------------------------------------------
 
-class sc_cor_pkg_fiber
+class SC_API sc_cor_pkg_fiber
 : public sc_cor_pkg
 {
   public:
@@ -125,10 +125,7 @@ class sc_cor_pkg_fiber
 
 private:
 
-    sc_cor_fiber  m_main_cor; // main coroutine
-#if defined(__GNUC__) && __USING_SJLJ_EXCEPTIONS__
-    sc_cor_fiber* m_curr_cor; // current coroutine
-#endif
+    static int instance_count;
 
 private:
 

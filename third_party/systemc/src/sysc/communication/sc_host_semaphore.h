@@ -29,14 +29,14 @@
 #ifndef SC_HOST_SEMAPHORE_H_INCLUDED_
 #define SC_HOST_SEMAPHORE_H_INCLUDED_
 
-#include "sysc/kernel/sc_cmnhdr.h" // SC_CPLUSPLUS
+#ifndef SC_INCLUDE_WINDOWS_H
+#  define SC_INCLUDE_WINDOWS_H // include Windows.h, if needed
+#endif
+#include "sysc/kernel/sc_cmnhdr.h"
 #include "sysc/communication/sc_semaphore_if.h"
 
-#include <mutex>
-#include <condition_variable>
-
-#if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
-#pragma warning(disable: 4251) // DLL import for std::mutex
+#if !defined(WIN32) && !defined(_WIN32) // use POSIX semaphore
+#include <semaphore.h>
 #endif
 
 namespace sc_core {
@@ -49,55 +49,65 @@ namespace sc_core {
 
 class SC_API sc_host_semaphore : public sc_semaphore_if
 {
+#if defined(WIN32) || defined(_WIN32) // use Windows Semaphore
+
+    typedef HANDLE underlying_type;
+
+    void do_init(int init)
+    {
+      m_sem = CreateSemaphore( NULL, init, LONG_MAX, NULL );
+      sc_assert( m_sem != NULL );
+    }
+    void do_wait()
+      { WaitForSingleObject( m_sem, INFINITE ); }
+    bool do_trywait()
+      { return ( WaitForSingleObject( m_sem, 0 ) == WAIT_OBJECT_0 ); }
+    void do_post()
+      { ReleaseSemaphore( m_sem, 1, NULL ); }
+    void do_destroy()
+      { CloseHandle( m_sem ); }
+
+#else // use POSIX semaphore
+
+    typedef sem_t underlying_type;
+
+    void do_init(int init) { sem_init( &m_sem, 0, init ); }
+    void do_wait()         { sem_wait( &m_sem ); }
+    bool do_trywait()      { return ( sem_trywait( &m_sem ) == 0 ); }
+    void do_post()         { sem_post( &m_sem ); }
+    void do_destroy()      { sem_close( &m_sem ); }
+
+#endif // platform-specific implementation
+
 public:
 
     // constructors and destructor
 
-    explicit sc_host_semaphore(int init = 0) : m_value(init) {}
-    virtual ~sc_host_semaphore() = default;
+    explicit sc_host_semaphore(int init = 0) : m_sem()
+      { do_init(init); }
+    virtual ~sc_host_semaphore()
+      { do_destroy(); }
 
     // interface methods
 
     // lock (take) the semaphore, block if not available
     virtual int wait()
-    {
-      std::unique_lock lock(m_mtx);
-      while (m_value <= 0) {
-        m_cond_var.wait(lock);
-      }
-      --m_value;
-      return 0;
-    }
+      { do_wait(); return 0; }
 
     // lock (take) the semaphore, return -1 if not available
     virtual int trywait()
-    {
-      std::unique_lock lock(m_mtx);
-      if (m_value <= 0)
-        return -1;
-      --m_value;
-      return 0;
-    }
+      { return do_trywait() ? 0 : -1; }
 
     // unlock (give) the semaphore
     virtual int post()
-    {
-      std::unique_lock lock(m_mtx);
-      ++m_value;
-      m_cond_var.notify_one();
-      return 0;
-    }
+      { do_post(); return 0; }
 
-    // get the value of the semaphore
+    // get the value of the semaphore (not supported)
     virtual int get_value() const
-    {
-      return m_value;
-    }
+      { sc_assert(false && "not supported on sc_host_semaphore"); return -1; }
 
 private:
-    std::mutex m_mtx;
-    std::condition_variable m_cond_var;
-    int m_value = 0;
+    underlying_type m_sem;
 };
 
 } // namespace sc_core

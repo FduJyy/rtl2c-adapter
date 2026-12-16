@@ -104,7 +104,7 @@ public:
     int n_bits() const;
     void n_bits( int );
 
-    std::string to_string() const;
+    const std::string to_string() const;
 
     void print( ::std::ostream& = ::std::cout ) const;
     void dump( ::std::ostream& = ::std::cout ) const;

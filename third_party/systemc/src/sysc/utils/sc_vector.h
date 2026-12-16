@@ -29,14 +29,19 @@
 #ifndef SC_VECTOR_H_INCLUDED_
 #define SC_VECTOR_H_INCLUDED_
 
-#include <algorithm> // std::swap
+#include <vector>
 #include <iterator>
 #include <string>
-#include <type_traits>
-#include <vector>
+#include <algorithm> // std::swap
 
 #include "sysc/kernel/sc_object.h"
-#include "sysc/kernel/sc_stage_callback_if.h"
+
+#if SC_CPLUSPLUS >= 201103L // use C++11 for type traits
+# include <type_traits>
+#else // use Boost for type traits
+# include "sysc/packages/boost/config.hpp"
+# include "sysc/packages/boost/utility/enable_if.hpp"
+#endif // type traits
 
 #if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
 #pragma warning(push)
@@ -44,6 +49,65 @@
 #endif
 
 namespace sc_core {
+namespace sc_meta {
+
+#if SC_CPLUSPLUS >= 201103L // use C++11 for type traits
+  using std::enable_if;
+  using std::remove_const;
+  using std::is_same;
+  using std::is_const;
+
+# define SC_STATIC_CONSTANT_(Type,Value) \
+    static const Type Value
+
+#else // use Boost/local implementation for type traits
+  template<bool Cond, typename T = void>
+  struct enable_if : sc_boost::enable_if_c<Cond, T> {};
+
+# define SC_STATIC_CONSTANT_(Type,Value) \
+    SC_BOOST_STATIC_CONSTANT(Type,Value)
+
+  // simplistic version to reduce Boost usage
+  template< typename T > struct remove_const          { typedef T type; };
+  template< typename T > struct remove_const<const T> { typedef T type; };
+
+  template< typename T, typename U >
+  struct is_same      { SC_BOOST_STATIC_CONSTANT( bool, value = false ); };
+  template< typename T >
+  struct is_same<T,T> { SC_BOOST_STATIC_CONSTANT( bool, value = true );  };
+
+  template< typename T >
+  struct is_const           { SC_BOOST_STATIC_CONSTANT( bool, value = false ); };
+  template< typename T >
+  struct is_const< const T> { SC_BOOST_STATIC_CONSTANT( bool, value = true );  };
+
+#endif // type traits
+
+  template< typename CT, typename T >
+  struct is_more_const {
+    SC_STATIC_CONSTANT_( bool, value
+       = ( is_same< typename remove_const<CT>::type
+                 , typename remove_const<T>::type
+                 >::value
+          && ( is_const<CT>::value >= is_const<T>::value ) ) );
+  };
+
+  struct special_result {};
+  template< typename T > struct remove_special_fptr {};
+  template< typename T > 
+  struct remove_special_fptr< special_result& (*)( T ) >
+    { typedef T type; };
+
+#define SC_RPTYPE_(Type)                                   \
+  ::sc_core::sc_meta::remove_special_fptr         \
+    < ::sc_core::sc_meta::special_result& (*) Type >::type::value
+
+#define SC_ENABLE_IF_( Cond )                              \
+  typename ::sc_core::sc_meta::enable_if                   \
+    < SC_RPTYPE_(Cond) >::type * = NULL
+
+} // namespace sc_meta
+
 // forward declarations
 template< typename T >              class sc_vector;
 template< typename T, typename MT > class sc_vector_assembly;
@@ -65,17 +129,10 @@ sc_vector_do_operator_paren( Container & cont
                            , ArgumentIterator  last
                            , typename Container::iterator from );
 
-enum sc_vector_init_policy
-{
-    SC_VECTOR_LOCK_AFTER_INIT,
-    SC_VECTOR_LOCK_AFTER_ELABORATION
-};
-
 class sc_vector_element;  // opaque pointer
 
 class SC_API sc_vector_base
   : public sc_object
-  , public sc_stage_callback_if
 {
 
   template<typename,typename> friend class sc_vector_assembly;
@@ -95,10 +152,6 @@ public:
   size_type size() const
     { return vec_.size(); }
 
-  void lock() { locked = true; };
-
-  bool is_locked() const { return locked; }
-
 protected:
 
   // begin implementation defined
@@ -112,10 +165,7 @@ protected:
     : sc_object( prefix )
     , vec_()
     , objs_vec_(0)
-    , locked(false)
-  {
-      init_lock_cb();
-  }
+  {}
 
   ~sc_vector_base()
     { delete objs_vec_; }
@@ -135,7 +185,6 @@ protected:
   void push_back( void* item )
     { vec_.push_back( static_cast<handle_type>(item) ); }
 
-  bool check_locked() const;
   void check_index( size_type i ) const;
   bool check_init( size_type n )  const;
 
@@ -152,8 +201,13 @@ protected:
   sc_object* implicit_cast( sc_object* p ) const { return p; }
   sc_object* implicit_cast( ... /* incompatible */ )  const;
 
-  void init_lock_cb();
-  void stage_callback(const sc_stage & stage); // implement callback
+  class SC_API context_scope
+  {
+    sc_vector_base* owner_;
+  public:
+    explicit context_scope(sc_vector_base* owner);
+    ~context_scope();
+  };
 
 public: 
   void report_empty_bind( const char* kind_, bool dst_range_ ) const;
@@ -161,7 +215,6 @@ public:
 private:
   storage_type vec_;
   mutable std::vector< sc_object* >* objs_vec_;
-  bool locked;
 
   // disabled
   sc_vector_base( const sc_vector_base& );
@@ -169,29 +222,27 @@ private:
 
 }; // sc_vector_base
 
-// helper check for constness
-template< typename CT, typename T >
-inline constexpr bool sc_is_more_const_v =
-     std::is_same_v<std::remove_const_t<CT>, std::remove_const_t<T>> &&
-     std::is_const_v<CT> >= std::is_const_v<T>;
-
 // iterator access adapters
 template< typename ElementType >
 struct sc_direct_access
 {
-  typedef ElementType               element_type;
-  typedef element_type              type;
-  typedef std::remove_const_t<type> plain_type;
+  typedef ElementType  element_type;
+  typedef element_type type;
+  typedef typename sc_meta::remove_const<type>::type plain_type;
 
   typedef sc_direct_access< type >             policy;
   typedef sc_direct_access< plain_type >       non_const_policy;
   typedef sc_direct_access< const plain_type > const_policy;
 
   sc_direct_access(){}
+  sc_direct_access( const non_const_policy& ) {}
   // convert from any policy to (const) direct policy
-  template< typename U
-          , typename = std::enable_if_t<sc_is_more_const_v<type, typename U::policy::element_type>>>
-  sc_direct_access( const U& ) {}
+  template<typename U>
+  sc_direct_access( const U&
+    , SC_ENABLE_IF_((
+        sc_meta::is_more_const<type,typename U::policy::element_type>
+    )) )
+  {}
 
   type* get( type* this_ ) const
     { return this_; }
@@ -209,8 +260,8 @@ class sc_member_access
     typedef AccessType  access_type;
     typedef access_type (ElementType::*member_type);
     typedef access_type type;
-    typedef std::remove_const_t<type> plain_type;
-    typedef std::remove_const_t<ElementType> plain_elem_type;
+    typedef typename sc_meta::remove_const<type>::type plain_type;
+    typedef typename sc_meta::remove_const<ElementType>::type plain_elem_type;
 
     typedef sc_member_access< element_type, access_type > policy;
     typedef sc_member_access< plain_elem_type, plain_type >
@@ -236,15 +287,18 @@ class sc_member_access
 template< typename ElementType
         , typename AccessPolicy = sc_direct_access<ElementType> >
 class sc_vector_iter
-  : private AccessPolicy
+  : public std::iterator< std::random_access_iterator_tag
+                        , typename AccessPolicy::type >
+  , private AccessPolicy
 {
   typedef ElementType  element_type;
   typedef typename AccessPolicy::policy            access_policy;
   typedef typename AccessPolicy::non_const_policy  non_const_policy;
   typedef typename AccessPolicy::const_policy      const_policy;
+  typedef typename access_policy::type access_type;
 
-  typedef std::remove_const_t<ElementType> plain_type;
-  typedef const plain_type                 const_plain_type;
+  typedef typename sc_meta::remove_const<ElementType>::type plain_type;
+  typedef const plain_type                                  const_plain_type;
   typedef typename sc_direct_access<plain_type>::const_policy
     const_direct_policy;
 
@@ -252,6 +306,7 @@ class sc_vector_iter
   template< typename, typename > friend class sc_vector_assembly;
   template< typename, typename > friend class sc_vector_iter;
 
+  typedef std::iterator< std::random_access_iterator_tag, access_type > base_type;
   typedef sc_vector_iter               this_type;
   typedef sc_vector<plain_type>        vector_type;
   typedef sc_vector_base::storage_type storage_type;
@@ -280,11 +335,9 @@ public:
   // interface for Random Access Iterator category,
   // see ISO/IEC 14882:2003(E), 24.1 [lib.iterator.requirements]
 
-  typedef std::random_access_iterator_tag iterator_category;
-  typedef std::ptrdiff_t                  difference_type;
-  typedef typename access_policy::type    value_type;
-  typedef value_type &                    reference;
-  typedef value_type *                    pointer;
+  typedef typename base_type::difference_type difference_type;
+  typedef typename base_type::reference       reference;
+  typedef typename base_type::pointer         pointer;
 
   sc_vector_iter() : access_policy(), it_() {}
 
@@ -297,9 +350,12 @@ public:
   //       tailored towards sc_vector(_iter), should the need arise.
   //
   // See also: sc_direct_access conversion constructor
-  template< typename It
-          , typename = std::enable_if_t<sc_is_more_const_v<element_type, typename It::policy::element_type>>>
-  sc_vector_iter( const It& it )
+  template< typename It >
+  sc_vector_iter( const It& it
+    , SC_ENABLE_IF_((
+        sc_meta::is_more_const< element_type
+                              , typename It::policy::element_type >
+      )) )
     : access_policy( it.get_policy() ), it_( it.it_ )
   {}
 
@@ -318,6 +374,20 @@ public:
   this_type& operator+=( difference_type n ) { it_+=n; return *this; }
   this_type& operator-=( difference_type n ) { it_-=n; return *this; }
 
+  // relations
+  bool operator==( const const_direct_iterator& that ) const
+    { return it_ == that.it_; }
+  bool operator!=( const const_direct_iterator& that ) const
+    { return it_ != that.it_; }
+  bool operator<=( const const_direct_iterator& that ) const
+    { return it_ <= that.it_; }
+  bool operator>=( const const_direct_iterator& that ) const
+    { return it_ >= that.it_; }
+  bool operator< ( const const_direct_iterator& that ) const
+    { return it_ < that.it_; }
+  bool operator> ( const const_direct_iterator& that ) const
+    { return it_ > that.it_; }
+
   // dereference
   reference operator*() const
     { return *access_policy::get( static_cast<element_type*>((void*)*it_) ); }
@@ -330,44 +400,7 @@ public:
   difference_type operator-( const_direct_iterator const& that ) const
     { return it_-that.it_; }
 
-  raw_iterator raw() const { return it_; }
-
 }; // sc_vector_iter
-
-
-// sc_vector_iter relations
-template< typename T1, typename Pol1, typename T2, typename Pol2
-        , typename = std::enable_if_t<std::is_same_v<std::remove_const_t<T1>, std::remove_const_t<T2>>>>
-inline bool
-operator==( const sc_vector_iter<T1,Pol1>& a, const sc_vector_iter<T2,Pol2> & b )
-  { return a.raw() == b.raw(); }
-
-template< typename T1, typename Pol1, typename T2, typename Pol2 >
-inline auto
-operator!=( const sc_vector_iter<T1,Pol1>& a, const sc_vector_iter<T2,Pol2> & b ) -> decltype( !(a == b) )
-  { return !(a == b); }
-
-template< typename T1, typename Pol1, typename T2, typename Pol2
-        , typename = std::enable_if_t<std::is_same_v<std::remove_const_t<T1>, std::remove_const_t<T2>>>>
-inline bool
-operator<( const sc_vector_iter<T1,Pol1>& a, const sc_vector_iter<T2,Pol2> & b )
-  { return a.raw() < b.raw(); }
-
-template< typename T1, typename Pol1, typename T2, typename Pol2 >
-inline auto
-operator>=( const sc_vector_iter<T1,Pol1>& a, const sc_vector_iter<T2,Pol2> & b ) -> decltype( !(a < b) )
-  { return !(a < b); }
-
-template< typename T1, typename Pol1, typename T2, typename Pol2 >
-inline auto
-operator>( const sc_vector_iter<T1,Pol1>& a, const sc_vector_iter<T2,Pol2> & b ) -> decltype( (b < a) )
-  { return b < a; }
-
-template< typename T1, typename Pol1, typename T2, typename Pol2 >
-inline auto
-operator<=( const sc_vector_iter<T1,Pol1>& a, const sc_vector_iter<T2,Pol2> & b ) -> decltype( !(b < a) )
-  { return !(b < a); }
-
 
 template< typename T >
 class sc_vector
@@ -387,19 +420,15 @@ public:
     : base_type( prefix )
   {}
 
-  sc_vector( const char* prefix, size_type n,
-             sc_vector_init_policy init_pol = SC_VECTOR_LOCK_AFTER_INIT)
+  explicit sc_vector( const char* prefix, size_type n )
     : base_type( prefix )
-  {
-    init(n, init_pol);
-  }
+    { init(n); }
 
   template< typename Creator >
-  sc_vector( const char* prefix, size_type n, Creator creator,
-             sc_vector_init_policy init_pol = SC_VECTOR_LOCK_AFTER_INIT )
+  sc_vector( const char* prefix, size_type n, Creator creator )
     : base_type( prefix )
   {
-    init( n, creator, init_pol );
+    init( n, creator );
   }
 
   virtual ~sc_vector();
@@ -416,22 +445,11 @@ public:
   const element_type& at( size_type i ) const
     { check_index(i); return (*this)[i]; }
 
-  void init( size_type n,
-             sc_vector_init_policy init_pol = SC_VECTOR_LOCK_AFTER_INIT )
-    { init( n, &this_type::create_element, init_pol ); }
+  void init( size_type n )
+    { init( n, &this_type::create_element ); }
 
   template< typename Creator >
-  void init( size_type n, Creator c,
-             sc_vector_init_policy init_pol = SC_VECTOR_LOCK_AFTER_INIT);
-
-  // Append element with automatically generated name
-  // T(generated_name, args...)
-  template< typename... Args >
-  void emplace_back( Args&&... args );
-
-  // Append element with user-defined name
-  template< typename... Args >
-  void emplace_back_with_name(Args &&... args);
+  void init( size_type n, Creator c );
 
   static element_type * create_element( const char* prefix, size_type index );
 
@@ -653,14 +671,14 @@ sc_vector<T>::create_element( const char* name, size_type /* idx */ )
 template< typename T >
 template< typename Creator >
 void
-sc_vector<T>::init( size_type n, Creator c, sc_vector_init_policy init_pol )
+sc_vector<T>::init( size_type n, Creator c )
 {
   if ( base_type::check_init(n) )
   {
-    base_type::reserve( n );
-
     // restore SystemC hierarchy context, if needed
-    sc_hierarchy_scope scope( get_hierarchy_scope() );
+    sc_vector_base::context_scope scope( this );
+
+    base_type::reserve( n );
     try
     {
       for ( size_type i = 0; i<n; ++i )
@@ -678,31 +696,6 @@ sc_vector<T>::init( size_type n, Creator c, sc_vector_init_policy init_pol )
       clear();
       throw;
     }
-
-    if (init_pol == SC_VECTOR_LOCK_AFTER_INIT)
-        base_type::lock();
-
-  }
-}
-
-template< typename T >
-template< typename... Args >
-void sc_vector<T>::emplace_back( Args&&... args ) {
-  if (check_locked()) {
-    sc_hierarchy_scope scope( get_hierarchy_scope() );
-    T* p = new T( make_name( basename(), size()).c_str() ,
-                  std::forward<Args>(args)...);
-    base_type::push_back(p);
-  }
-}
-
-template< typename T >
-template< typename... Args >
-void sc_vector<T>::emplace_back_with_name(Args &&... args) {
-  if (check_locked()) {
-    sc_hierarchy_scope scope( get_hierarchy_scope() );
-    T *p = new T(std::forward<Args>(args)...);
-    base_type::push_back(p);
   }
 }
 
@@ -778,6 +771,7 @@ sc_vector_assembly<T,MT>::get_elements() const
 
 } // namespace sc_core
 
+#undef SC_STATIC_CONSTANT_
 #undef SC_RPTYPE_
 #undef SC_ENABLE_IF_
 

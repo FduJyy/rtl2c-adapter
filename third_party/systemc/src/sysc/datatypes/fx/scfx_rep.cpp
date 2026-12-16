@@ -81,7 +81,7 @@ namespace sc_dt
 //  some utilities
 // ----------------------------------------------------------------------------
 
-thread_local scfx_pow10 pow10_fx;
+static scfx_pow10 pow10_fx;
 
 static const int mantissa0_size = SCFX_IEEE_DOUBLE_M_SIZE - bits_in_int;
 
@@ -119,11 +119,10 @@ scfx_rep::scfx_rep( int a )
 	    m_sign = 1;
 	}
 	else
-        {
-            // -INT_MIN cannot be represented in int, cast to unsigned first to negate to itself
-            m_mant[2] = -static_cast<word>(a);
-            m_sign = -1;
-        }
+	{
+	    m_mant[2] = -a;
+	    m_sign = -1;
+	}
     }
     else
         set_zero();
@@ -159,8 +158,7 @@ scfx_rep::scfx_rep( long a )
         }
         else
         {
-            // -LONG_MIN cannot be represented in int, cast to unsigned long first to negate to itself
-            a = -static_cast<unsigned long>(a);
+            a = -a;
             m_sign = -1;
         }
 #       if defined(SC_LONG_64)
@@ -251,11 +249,9 @@ scfx_rep::scfx_rep( int64 a )
 	}
 	else
 	{
-            // -INT64_MIN cannot be represented in int, cast to uint64 first to negate to itself
-            a = -static_cast<uint64>(a);
-            m_mant[1] = static_cast<word>( a );
-            m_mant[2] = static_cast<word>( a >> bits_in_word );
-            m_sign = -1;
+	    m_mant[1] = static_cast<word>( -a );
+	    m_mant[2] = static_cast<word>( (-a) >> bits_in_word );
+	    m_sign = -1;
 	}
 	find_sw();
     }
@@ -373,7 +369,7 @@ union scfx_rep_node
 };
 
 
-thread_local scfx_rep_node* list = 0;
+static scfx_rep_node* list = 0;
 
 
 void*
@@ -609,10 +605,8 @@ scfx_rep::from_string( const char* s, int cte_wl )
 		{
 		    case '1':
 		        set_bin( j );
-		        /* fallthrough */
 		    case '0':
-		        j --;
-		        /* fallthrough */
+			j --;
 		    case '.':
 			break;
 		    default:
@@ -649,10 +643,8 @@ scfx_rep::from_string( const char* s, int cte_wl )
 		    case '7': case '6': case '5': case '4':
 		    case '3': case '2': case '1':
 		        set_oct( j, *s - '0' );
-		        /* fallthrough */
 		    case '0':
-		        j -= 3;
-		        /* fallthrough */
+			j -= 3;
 		    case '.':
 			break;
 		    default:
@@ -687,7 +679,6 @@ scfx_rep::from_string( const char* s, int cte_wl )
 			    carry = temp < m_mant[i];
 			    m_mant[i] = temp;
 			}
-			/* fallthrough */
 		    case '.':
 			break;
 		    default:
@@ -746,10 +737,8 @@ scfx_rep::from_string( const char* s, int cte_wl )
 		    case '9': case '8': case '7': case '6': case '5':
 		    case '4': case '3': case '2': case '1':
 		       set_hex( j, *s - '0' );
-		       /* fallthrough */
 		    case '0':
 		       j -= 4;
-		       /* fallthrough */
 		    case '.':
 		       break;
 		   default:
@@ -771,7 +760,7 @@ scfx_rep::from_string( const char* s, int cte_wl )
 
     if( mant_is_neg )
     {
-	m_mant[m_msw] |=  ~UINT64_ZERO << scfx_find_msb( m_mant[m_msw] );
+	m_mant[m_msw] |=  ~0U << scfx_find_msb( m_mant[m_msw] );
 	for( int i = m_msw + 1; i < m_mant.size(); ++ i )
 	    m_mant[i] = static_cast<word>( -1 );
 	complement( m_mant, m_mant, m_mant.size() );
@@ -936,14 +925,6 @@ scfx_rep::to_uint64() const
 
     // Ignore bits off the top; they modulo out.
     // Ignore bits off the bottom; we're truncating.
-
-    // If bottom integer word is zero, skip over them:
-    while (idx < m_lsw)
-    {
-        shift += bits_in_word;
-        idx += 1;
-    }
-
     while (shift < 64 && m_msw >= idx && idx >= m_lsw)
     {
         result += static_cast<uint64>(m_mant[idx]) << shift;
@@ -1249,7 +1230,7 @@ print_other( scfx_string& s, const scfx_rep& a, sc_numrep numrep, int w_prefix,
 
     if( lsb > 0 && fmt == SC_F )
     {
-	for( i = lsb / step; i > 0; i -- )
+	for( int i = lsb / step; i > 0; i -- )
 	    s += '0';
     }
 
@@ -1272,7 +1253,7 @@ const char*
 scfx_rep::to_string( sc_numrep numrep, int w_prefix,
 		     sc_fmt fmt, const scfx_params* params ) const
 {
-    thread_local scfx_string s;
+    static scfx_string s;
 
     s.clear();
 
@@ -1655,7 +1636,7 @@ multiply( scfx_rep& result, const scfx_rep& lhs, const scfx_rep& rhs,
 
 	for( i2  = 0; i2 * half_word_incr < len_rhs; i2 += half_word_incr )
 	{
-	    ls.l  += static_cast<word>(v1) * static_cast<word>(s2[i2]);
+	    ls.l  += v1 * s2[i2];
 	    ls.s.l = ls.s.u + ( ( t[i2] += ls.s.l ) < ls.s.l );
 	    ls.s.u = 0;
 	}
@@ -2312,19 +2293,44 @@ void
 align( const scfx_rep& lhs, const scfx_rep& rhs, int& new_wp,
        int& len_mant, scfx_mant_ref& lhs_mant, scfx_mant_ref& rhs_mant )
 {
-    int lower_bound_lhs = lhs.m_lsw - lhs.m_wp;
-    int upper_bound_lhs = lhs.m_msw - lhs.m_wp;
-    int lower_bound_rhs = rhs.m_lsw - rhs.m_wp;
-    int upper_bound_rhs = rhs.m_msw - rhs.m_wp;
+    bool need_lhs = true;
+    bool need_rhs = true;
 
-    int lower_bound = sc_min( lower_bound_lhs, lower_bound_rhs );
-    int upper_bound = sc_max( upper_bound_lhs, upper_bound_rhs );
+    if( lhs.m_wp != rhs.m_wp || lhs.size() != rhs.size() )
+    {
+	int lower_bound_lhs = lhs.m_lsw - lhs.m_wp;
+	int upper_bound_lhs = lhs.m_msw - lhs.m_wp;
+	int lower_bound_rhs = rhs.m_lsw - rhs.m_wp;
+	int upper_bound_rhs = rhs.m_msw - rhs.m_wp;
 
-    new_wp   = -lower_bound;
-    len_mant = sc_max( min_mant, upper_bound - lower_bound + 1 ) + 1;
+	int lower_bound = sc_min( lower_bound_lhs, lower_bound_rhs );
+	int upper_bound = sc_max( upper_bound_lhs, upper_bound_rhs );
 
-    lhs_mant = lhs.resize( len_mant, new_wp );
-    rhs_mant = rhs.resize( len_mant, new_wp );
+	new_wp   = -lower_bound;
+	len_mant = sc_max( min_mant, upper_bound - lower_bound + 1 );
+
+	if( new_wp != lhs.m_wp || len_mant != lhs.size() )
+	{
+	    lhs_mant = lhs.resize( len_mant, new_wp );
+	    need_lhs = false;
+	}
+
+	if( new_wp != rhs.m_wp || len_mant != rhs.size() )
+        {
+	    rhs_mant = rhs.resize( len_mant, new_wp );
+	    need_rhs = false;
+	}
+    }
+
+    if( need_lhs )
+    {
+	lhs_mant = lhs.m_mant;
+    }
+
+    if( need_rhs )
+    {
+	rhs_mant = rhs.m_mant;
+    }
 }
 
 
@@ -2816,7 +2822,7 @@ scfx_rep::dump( ::std::ostream& os ) const
     for( int i = size() - 1; i >= 0; i -- )
     {
 	char buf[BUFSIZ];
-	std::snprintf( buf, sizeof(buf), " %d: %10u (%8x)", i, (int) m_mant[i], (int) m_mant[i] );
+	std::sprintf( buf, " %d: %10u (%8x)", i, (int) m_mant[i], (int) m_mant[i] );
 	os << buf << ::std::endl;
     }
 

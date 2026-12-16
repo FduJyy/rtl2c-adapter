@@ -177,12 +177,14 @@ public:
     DECL_CTORS_T_A(const sc_fxval_fast&)
     DECL_CTORS_T_A(const sc_fxnum&)
     DECL_CTORS_T_A(const sc_fxnum_fast&)
+#ifndef SC_FX_EXCLUDE_OTHER
     DECL_CTORS_T_B(int64)
     DECL_CTORS_T_B(uint64)
     DECL_CTORS_T_B(const sc_int_base&)
     DECL_CTORS_T_B(const sc_uint_base&)
     DECL_CTORS_T_B(const sc_signed&)
     DECL_CTORS_T_B(const sc_unsigned&)
+#endif
 
 #undef DECL_CTORS_T
 #undef DECL_CTORS_T_A
@@ -195,7 +197,7 @@ public:
 
     // unary bitwise operators
 
-    sc_fix operator ~ () const;
+    const sc_fix operator ~ () const;
 
 
     // unary bitwise functions
@@ -205,15 +207,15 @@ public:
 
     // binary bitwise operators
 
-    friend sc_fix operator & ( const sc_fix&, const sc_fix& );
-    friend sc_fix operator & ( const sc_fix&, const sc_fix_fast& );
-    friend sc_fix operator & ( const sc_fix_fast&, const sc_fix& );
-    friend sc_fix operator | ( const sc_fix&, const sc_fix& );
-    friend sc_fix operator | ( const sc_fix&, const sc_fix_fast& );
-    friend sc_fix operator | ( const sc_fix_fast&, const sc_fix& );
-    friend sc_fix operator ^ ( const sc_fix&, const sc_fix& );
-    friend sc_fix operator ^ ( const sc_fix&, const sc_fix_fast& );
-    friend sc_fix operator ^ ( const sc_fix_fast&, const sc_fix& );
+    friend const sc_fix operator & ( const sc_fix&, const sc_fix& );
+    friend const sc_fix operator & ( const sc_fix&, const sc_fix_fast& );
+    friend const sc_fix operator & ( const sc_fix_fast&, const sc_fix& );
+    friend const sc_fix operator | ( const sc_fix&, const sc_fix& );
+    friend const sc_fix operator | ( const sc_fix&, const sc_fix_fast& );
+    friend const sc_fix operator | ( const sc_fix_fast&, const sc_fix& );
+    friend const sc_fix operator ^ ( const sc_fix&, const sc_fix& );
+    friend const sc_fix operator ^ ( const sc_fix&, const sc_fix_fast& );
+    friend const sc_fix operator ^ ( const sc_fix_fast&, const sc_fix& );
 
 
     // binary bitwise functions
@@ -236,6 +238,7 @@ public:
 #define DECL_ASN_OP_T(op,tp)                                                  \
     sc_fix& operator op ( tp );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_ASN_OP_OTHER(op)                                                 \
     DECL_ASN_OP_T(op,int64)                                                   \
     DECL_ASN_OP_T(op,uint64)                                                  \
@@ -243,6 +246,9 @@ public:
     DECL_ASN_OP_T(op,const sc_uint_base&)                                     \
     DECL_ASN_OP_T(op,const sc_signed&)                                        \
     DECL_ASN_OP_T(op,const sc_unsigned&)
+#else
+#define DECL_ASN_OP_OTHER(op)
+#endif
 
 #define DECL_ASN_OP(op)                                                       \
     DECL_ASN_OP_T(op,int)                                                     \
@@ -282,8 +288,8 @@ public:
 
     // auto-increment and auto-decrement
 
-    sc_fxval operator ++ ( int );
-    sc_fxval operator -- ( int );
+    const sc_fxval operator ++ ( int );
+    const sc_fxval operator -- ( int );
 
     sc_fix& operator ++ ();
     sc_fix& operator -- ();
@@ -406,12 +412,14 @@ public:
     DECL_CTORS_T_A(const sc_fxval_fast&)
     DECL_CTORS_T_A(const sc_fxnum&)
     DECL_CTORS_T_A(const sc_fxnum_fast&)
+#ifndef SC_FX_EXCLUDE_OTHER
     DECL_CTORS_T_B(int64)
     DECL_CTORS_T_B(uint64)
     DECL_CTORS_T_B(const sc_int_base&)
     DECL_CTORS_T_B(const sc_uint_base&)
     DECL_CTORS_T_B(const sc_signed&)
     DECL_CTORS_T_B(const sc_unsigned&)
+#endif
 
 #undef DECL_CTORS_T
 #undef DECL_CTORS_T_A
@@ -424,7 +432,7 @@ public:
 
     // unary bitwise operators
 
-    sc_fix_fast operator ~ () const;
+    const sc_fix_fast operator ~ () const;
 
 
     // unary bitwise functions
@@ -434,11 +442,11 @@ public:
 
     // binary bitwise operators
 
-    friend sc_fix_fast operator & ( const sc_fix_fast&,
+    friend const sc_fix_fast operator & ( const sc_fix_fast&,
 					  const sc_fix_fast& );
-    friend sc_fix_fast operator ^ ( const sc_fix_fast&,
+    friend const sc_fix_fast operator ^ ( const sc_fix_fast&,
 					  const sc_fix_fast& );
-    friend sc_fix_fast operator | ( const sc_fix_fast&,
+    friend const sc_fix_fast operator | ( const sc_fix_fast&,
 					  const sc_fix_fast& );
 
 
@@ -456,6 +464,7 @@ public:
 #define DECL_ASN_OP_T(op,tp)                                                  \
     sc_fix_fast& operator op ( tp );
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DECL_ASN_OP_OTHER(op)                                                 \
     DECL_ASN_OP_T(op,int64)                                                   \
     DECL_ASN_OP_T(op,uint64)                                                  \
@@ -463,6 +472,9 @@ public:
     DECL_ASN_OP_T(op,const sc_uint_base&)                                     \
     DECL_ASN_OP_T(op,const sc_signed&)                                        \
     DECL_ASN_OP_T(op,const sc_unsigned&)
+#else
+#define DECL_ASN_OP_OTHER(op)
+#endif
 
 #define DECL_ASN_OP(op)                                                       \
     DECL_ASN_OP_T(op,int)                                                     \
@@ -502,8 +514,8 @@ public:
 
     // auto-increment and auto-decrement
 
-    sc_fxval_fast operator ++ ( int );
-    sc_fxval_fast operator -- ( int );
+    const sc_fxval_fast operator ++ ( int );
+    const sc_fxval_fast operator -- ( int );
 
     sc_fix_fast& operator ++ ();
     sc_fix_fast& operator -- ();
@@ -983,12 +995,14 @@ DEFN_CTORS_T_A(const sc_fxval&)
 DEFN_CTORS_T_A(const sc_fxval_fast&)
 DEFN_CTORS_T_B(const sc_fxnum&)
 DEFN_CTORS_T_B(const sc_fxnum_fast&)
+#ifndef SC_FX_EXCLUDE_OTHER
 DEFN_CTORS_T_A(int64)
 DEFN_CTORS_T_A(uint64)
 DEFN_CTORS_T_A(const sc_int_base&)
 DEFN_CTORS_T_A(const sc_uint_base&)
 DEFN_CTORS_T_A(const sc_signed&)
 DEFN_CTORS_T_A(const sc_unsigned&)
+#endif
 
 #undef DEFN_CTORS_T_A
 #undef DEFN_CTORS_T_B
@@ -1008,7 +1022,7 @@ sc_fix::sc_fix( const sc_fix& a )
 // unary bitwise operators
 
 inline
-sc_fix
+const sc_fix
 sc_fix::operator ~ () const
 {
     SC_FXNUM_OBSERVER_READ_( *this )
@@ -1040,18 +1054,18 @@ b_not( sc_fix& c, const sc_fix& a )
 
 #define DEFN_BIN_OP_T(op,op2,tp1,tp2)                                         \
 inline                                                                        \
-sc_fix                                                                        \
+const sc_fix                                                                  \
 operator op ( const tp1& a, const tp2& b )                                    \
 {                                                                             \
     a.observer_read();                                                        \
     b.observer_read();                                                        \
     int iwl_a = a.iwl();                                                      \
     int iwl_b = b.iwl();                                                      \
-    int iwl_c = sc_max( iwl_a, iwl_b );                                       \
-    int fwl_c = sc_max( a.wl() - iwl_a, b.wl() - iwl_b );                     \
+    int iwl_c = sc_max( iwl_a, iwl_b );                              \
+    int fwl_c = sc_max( a.wl() - iwl_a, b.wl() - iwl_b );            \
     sc_fix c( iwl_c + fwl_c, iwl_c );                                         \
     for( int i = -fwl_c; i < iwl_c; ++ i )                                    \
-        c.set_bit( i, a.get_bit( i ) op2 b.get_bit( i ) );                    \
+	c.set_bit( i, a.get_bit( i ) op2 b.get_bit( i ) );                    \
     return sc_fix( c, iwl_c + fwl_c, iwl_c );                                 \
 }
 
@@ -1120,6 +1134,7 @@ sc_fix::operator op ( tp a )                                                  \
     return *this;                                                             \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_ASN_OP_OTHER(op)                                                 \
 DEFN_ASN_OP_T(op,int64)                                                       \
 DEFN_ASN_OP_T(op,uint64)                                                      \
@@ -1127,6 +1142,9 @@ DEFN_ASN_OP_T(op,const sc_int_base&)                                          \
 DEFN_ASN_OP_T(op,const sc_uint_base&)                                         \
 DEFN_ASN_OP_T(op,const sc_signed&)                                            \
 DEFN_ASN_OP_T(op,const sc_unsigned&)
+#else
+#define DEFN_ASN_OP_OTHER(op)
+#endif
 
 #define DEFN_ASN_OP(op)                                                       \
 DEFN_ASN_OP_T(op,int)                                                         \
@@ -1185,14 +1203,14 @@ DEFN_ASN_OP_T(^=,!=,sc_fix_fast)
 // auto-increment and auto-decrement
 
 inline
-sc_fxval
+const sc_fxval
 sc_fix::operator ++ ( int )
 {
     return sc_fxval( sc_fxnum::operator ++ ( 0 ) );
 }
 
 inline
-sc_fxval
+const sc_fxval
 sc_fix::operator -- ( int )
 {
     return sc_fxval( sc_fxnum::operator -- ( 0 ) );
@@ -1691,12 +1709,14 @@ DEFN_CTORS_T_A(const sc_fxval&)
 DEFN_CTORS_T_A(const sc_fxval_fast&)
 DEFN_CTORS_T_B(const sc_fxnum&)
 DEFN_CTORS_T_B(const sc_fxnum_fast&)
+#ifndef SC_FX_EXCLUDE_OTHER
 DEFN_CTORS_T_A(int64)
 DEFN_CTORS_T_A(uint64)
 DEFN_CTORS_T_A(const sc_int_base&)
 DEFN_CTORS_T_A(const sc_uint_base&)
 DEFN_CTORS_T_A(const sc_signed&)
 DEFN_CTORS_T_A(const sc_unsigned&)
+#endif
 
 #undef DEFN_CTORS_T_A
 #undef DEFN_CTORS_T_B
@@ -1716,7 +1736,7 @@ sc_fix_fast::sc_fix_fast( const sc_fix_fast& a )
 // unary bitwise operators
 
 inline
-sc_fix_fast
+const sc_fix_fast
 sc_fix_fast::operator ~ () const
 {
     SC_FXNUM_FAST_OBSERVER_READ_( *this )
@@ -1748,7 +1768,7 @@ b_not( sc_fix_fast& c, const sc_fix_fast& a )
 
 #define DEFN_BIN_OP_T(op,op2,tp1,tp2)                                         \
 inline                                                                        \
-sc_fix_fast                                                                   \
+const sc_fix_fast                                                             \
 operator op ( const tp1& a, const tp2& b )                                    \
 {                                                                             \
     a.observer_read();                                                        \
@@ -1812,6 +1832,7 @@ sc_fix_fast::operator op ( tp a )                                             \
     return *this;                                                             \
 }
 
+#ifndef SC_FX_EXCLUDE_OTHER
 #define DEFN_ASN_OP_OTHER(op)                                                 \
 DEFN_ASN_OP_T(op,int64)                                                       \
 DEFN_ASN_OP_T(op,uint64)                                                      \
@@ -1819,6 +1840,9 @@ DEFN_ASN_OP_T(op,const sc_int_base&)                                          \
 DEFN_ASN_OP_T(op,const sc_uint_base&)                                         \
 DEFN_ASN_OP_T(op,const sc_signed&)                                            \
 DEFN_ASN_OP_T(op,const sc_unsigned&)
+#else
+#define DEFN_ASN_OP_OTHER(op)
+#endif
 
 #define DEFN_ASN_OP(op)                                                       \
 DEFN_ASN_OP_T(op,int)                                                         \
@@ -1877,14 +1901,14 @@ DEFN_ASN_OP_T(^=,!=,sc_fix_fast)
 // auto-increment and auto-decrement
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 sc_fix_fast::operator ++ ( int )
 {
     return sc_fxval_fast( sc_fxnum_fast::operator ++ ( 0 ) );
 }
 
 inline
-sc_fxval_fast
+const sc_fxval_fast
 sc_fix_fast::operator -- ( int )
 {
     return sc_fxval_fast( sc_fxnum_fast::operator -- ( 0 ) );
