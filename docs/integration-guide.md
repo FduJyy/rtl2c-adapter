@@ -22,9 +22,10 @@
    - 有哪些时钟端口（单一 `clk`，还是 `pclk` / `aclk` 分离）？
    - 复位极性是 **低有效**（`rst_n` / `aresetn` / `presetn`）还是 **高有效**（`rst` / `reset`）？
 2. **总线接口与位宽**：
-   - **APB Slave**：`ADDR_WIDTH`、`DATA_WIDTH`（8/16/32/64），是否引出了 `pstrb`/`pprot`/`pready`/`pslverr`。
-   - **AXI4 Slave**（外部访问 DUT）：`ADDR_WIDTH`、`DATA_WIDTH`、`ID_WIDTH`、`AxLEN_WIDTH`（AXI4 默认 8）、`AWUSER/ARUSER/WUSER/RUSER/BUSER` 位宽（没引出填 `0`）。
-   - **AXI4 Master**（DUT 主动发起 DMA/访存）：同上。
+   - **APB3 / APB4 Slave**：`ADDR_WIDTH`、`DATA_WIDTH`（8/16/32/64），是否引出了 `pstrb`/`pprot`/`pready`/`pslverr`。
+   - **AXI4 Slave / Master**：`ADDR_WIDTH`、`DATA_WIDTH`、`ID_WIDTH`、`AxLEN_WIDTH`（默认 8）、`AWUSER/ARUSER/WUSER/RUSER/BUSER` 位宽（没引出填 `0`）。
+   - **AXI3 Slave / Master**：`ADDR_WIDTH`、`DATA_WIDTH`、`ID_WIDTH`（默认 4-bit `AxLEN`、2-bit `AxLOCK`、支持 `WID`）。
+   - **AXI4-Lite Slave / Master**：`ADDR_WIDTH`、`DATA_WIDTH`（32/64，无 burst/ID 引脚，`awprot`/`arprot`/`bresp`/`rresp` 缺省自动 Tie-Off）。
 3. **非总线 Sideband 引脚**：
    - 中断输出（如 `irq`）、使能/模式输入（如 `en`、`test_mode`、`scan_en`）、状态输出等。
 
@@ -89,8 +90,12 @@ public:
     sc_core::sc_in<bool> aclk{"aclk"}, aresetn{"aresetn"};
     sc_core::sc_out<bool> irq{"irq"};
 
-    // 2) 按模型真实位宽实例化各总线适配器（用户侧没有的 *_USER 位宽默认为 0）
-    //    若某条总线的复位是高有效，传入 rtl2c::ResetPolarity::ActiveHigh
+    // 2) 按模型真实协议与位宽实例化各总线适配器（用户侧没有的 *_USER 位宽默认为 0）
+    //    - APB3/4    : rtl2c::ApbSlaveAdapter<ADDR_W, DATA_W>
+    //    - AXI4 Full : rtl2c::AxiSlaveAdapter / rtl2c::AxiMasterAdapter
+    //    - AXI3      : rtl2c::Axi3SlaveAdapter / rtl2c::Axi3MasterAdapter（含 WID / 4-bit AxLEN / 2-bit AxLOCK）
+    //    - AXI4-Lite : rtl2c::AxiLiteSlaveAdapter / rtl2c::AxiLiteMasterAdapter
+    //    若某条总线的复位是高有效，构造时传入 rtl2c::ResetPolarity::ActiveHigh
     rtl2c::ApbSlaveAdapter<32, 32> apb_s{"apb_s"};
     rtl2c::AxiSlaveAdapter<32, 64, 4> axi_s{"axi_s"};
     rtl2c::AxiMasterAdapter<32, 128, 4> axi_m{"axi_m"};

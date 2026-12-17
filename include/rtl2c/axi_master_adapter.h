@@ -18,12 +18,12 @@
 namespace rtl2c {
 
 // -----------------------------------------------------------------------------
-// AxiMasterAdapter (Pin-to-TLM Transactor for a DUT's AXI4 Master interface)
+// AxiMasterAdapter (Pin-to-TLM Transactor for a DUT's AXI4 or AXI3 Master port)
 //
 // Wraps Xilinx/libsystemctlm-soc `axi2tlm_bridge` with:
 // - Zero-delta Pin Adapter supporting heterogeneous pre-converted DUT ports
 //   (`bool`, `uint32_t`, `uint64_t`, `sc_bv<W>`, `sc_uint<W>`)
-// - Automatic protocol-legal Tie-Off for any omitted optional AXI4 signals
+// - Automatic protocol-legal Tie-Off for any omitted optional AXI4/AXI3 signals
 //   (e.g. INCR burst, full-width AxSIZE, all-ones WSTRB, WLAST=1)
 // - Configurable reset polarity (ActiveLow / ActiveHigh)
 // - Optional AXIProtocolChecker, AxiWatchdog, and VCD waveform tracing
@@ -75,13 +75,15 @@ public:
 
     explicit AxiMasterAdapter(sc_core::sc_module_name name,
                               ResetPolarity reset_polarity = ResetPolarity::ActiveLow,
-                              bool strict_upper_bits = true)
+                              bool strict_upper_bits = true,
+                              AXIVersion version = V_AXI4)
         : sc_core::sc_module(name),
           clk("clk"),
           reset("reset"),
+          m_version(version),
           m_reset_polarity(reset_polarity),
           m_strict_upper_bits(strict_upper_bits),
-          m_bridge("axi2tlm", V_AXI4),
+          m_bridge("axi2tlm", version),
           // AW
           m_awvalid("awvalid", basename()),
           m_awready("awready", basename()),
@@ -97,6 +99,7 @@ public:
           m_awid("awid", basename()),
           m_awlock("awlock", basename()),
           // W
+          m_wid("wid", basename()),
           m_wvalid("wvalid", basename()),
           m_wready("wready", basename()),
           m_wdata("wdata", basename()),
@@ -130,7 +133,8 @@ public:
           m_rresp("rresp", basename()),
           m_ruser("ruser", basename()),
           m_rid("rid", basename()),
-          m_rlast("rlast", basename()) {
+          m_rlast("rlast", basename()),
+          m_checker_cfg(version) {
         m_bridge.clk.bind(clk);
         if (m_reset_polarity == ResetPolarity::ActiveLow) {
             m_bridge.resetn.bind(reset);
@@ -143,6 +147,8 @@ public:
         }
     }
 
+    AXIVersion axi_version() const { return m_version; }
+
     tlm_utils::simple_initiator_socket<BridgeType>& initiator_socket() {
         return m_bridge.socket;
     }
@@ -152,7 +158,18 @@ public:
     // -------------------------------------------------------------------------
     // Debug observability & safety controls (call before sc_start)
     // -------------------------------------------------------------------------
-    void enable_protocol_checker(AXIPCConfig cfg = AXIPCConfig::all_enabled()) {
+    AXIPCConfig default_checker_config() const {
+        AXIPCConfig cfg(m_version);
+        cfg.enable_all_checks();
+        return cfg;
+    }
+
+    void enable_protocol_checker() {
+        m_checker_enabled = true;
+        m_checker_cfg = default_checker_config();
+    }
+
+    void enable_protocol_checker(AXIPCConfig cfg) {
         m_checker_enabled = true;
         m_checker_cfg = cfg;
     }
@@ -191,6 +208,10 @@ public:
     }
 
     // W channel (DUT outputs -> Bridge inputs, except wready)
+    template <typename T> void bind_wid(sc_core::sc_out<T>& p) {
+        sc_assert(m_version == V_AXI3 && "wid is only present on AXI3 interfaces");
+        m_wid.bind_to_bridge(m_bridge.wid, p, m_strict_upper_bits);
+    }
     template <typename T> void bind_wvalid(sc_core::sc_out<T>& p) { m_wvalid.bind_to_bridge(m_bridge.wvalid, p, m_strict_upper_bits); }
     template <typename T> void bind_wready(sc_core::sc_in<T>& p) { m_wready.bind_from_bridge(m_bridge.wready, p, m_strict_upper_bits); }
     template <typename T> void bind_wdata(sc_core::sc_out<T>& p) { m_wdata.bind_to_bridge(m_bridge.wdata, p, m_strict_upper_bits); }
@@ -276,6 +297,15 @@ public:
         bind_wlast(wlast);
     }
 
+    // AXI3 W channel convenience binder including WID
+    template <typename V, typename R, typename D, typename ST, typename LA, typename ID>
+    void bind_w(sc_core::sc_out<V>& wvalid, sc_core::sc_in<R>& wready,
+                sc_core::sc_out<D>& wdata, sc_core::sc_out<ST>& wstrb,
+                sc_core::sc_out<LA>& wlast, sc_core::sc_out<ID>& wid) {
+        bind_w(wvalid, wready, wdata, wstrb, wlast);
+        bind_wid(wid);
+    }
+
     template <typename V, typename R, typename RS>
     void bind_b(sc_core::sc_in<V>& bvalid, sc_core::sc_out<R>& bready,
                 sc_core::sc_in<RS>& bresp) {
@@ -337,21 +367,26 @@ protected:
         sc_dt::sc_bv<DATA_WIDTH / 8> all_strb;
         all_strb = ~sc_dt::sc_bv<DATA_WIDTH / 8>(0);
 
-        // Automatic protocol-legal Tie-Off for any unbound AXI4 signals
+        // Automatic protocol-legal Tie-Off for any unbound AXI4/AXI3 signals
         m_awvalid.tie_off_input(m_bridge.awvalid, false);
         m_awready.tie_off_output(m_bridge.awready, false);
         m_awaddr.tie_off_input(m_bridge.awaddr);
         m_awprot.tie_off_input(m_bridge.awprot);
-        m_awregion.tie_off_input(m_bridge.awregion);
-        m_awqos.tie_off_input(m_bridge.awqos);
         m_awcache.tie_off_input(m_bridge.awcache);
         m_awburst.tie_off_input(m_bridge.awburst, sc_dt::sc_bv<2>(AXI_BURST_INCR));
         m_awsize.tie_off_input(m_bridge.awsize, default_size);
         m_awlen.tie_off_input(m_bridge.awlen);
         m_awid.tie_off_input(m_bridge.awid);
         m_awlock.tie_off_input(m_bridge.awlock);
-        if (AWUSER_WIDTH > 0) {
-            m_awuser.tie_off_input(m_bridge.awuser);
+
+        if (m_version == V_AXI4) {
+            m_awregion.tie_off_input(m_bridge.awregion);
+            m_awqos.tie_off_input(m_bridge.awqos);
+            if (AWUSER_WIDTH > 0) {
+                m_awuser.tie_off_input(m_bridge.awuser);
+            }
+        } else if (m_version == V_AXI3) {
+            m_wid.tie_off_input(m_bridge.wid);
         }
 
         m_wvalid.tie_off_input(m_bridge.wvalid, false);
@@ -359,7 +394,7 @@ protected:
         m_wdata.tie_off_input(m_bridge.wdata);
         m_wstrb.tie_off_input(m_bridge.wstrb, all_strb);
         m_wlast.tie_off_input(m_bridge.wlast, true);
-        if (WUSER_WIDTH > 0) {
+        if (m_version == V_AXI4 && WUSER_WIDTH > 0) {
             m_wuser.tie_off_input(m_bridge.wuser);
         }
 
@@ -367,7 +402,7 @@ protected:
         m_bready.tie_off_input(m_bridge.bready, true);
         m_bresp.tie_off_output(m_bridge.bresp);
         m_bid.tie_off_output(m_bridge.bid);
-        if (BUSER_WIDTH > 0) {
+        if (m_version == V_AXI4 && BUSER_WIDTH > 0) {
             m_buser.tie_off_output(m_bridge.buser);
         }
 
@@ -375,16 +410,19 @@ protected:
         m_arready.tie_off_output(m_bridge.arready, false);
         m_araddr.tie_off_input(m_bridge.araddr);
         m_arprot.tie_off_input(m_bridge.arprot);
-        m_arregion.tie_off_input(m_bridge.arregion);
-        m_arqos.tie_off_input(m_bridge.arqos);
         m_arcache.tie_off_input(m_bridge.arcache);
         m_arburst.tie_off_input(m_bridge.arburst, sc_dt::sc_bv<2>(AXI_BURST_INCR));
         m_arsize.tie_off_input(m_bridge.arsize, default_size);
         m_arlen.tie_off_input(m_bridge.arlen);
         m_arid.tie_off_input(m_bridge.arid);
         m_arlock.tie_off_input(m_bridge.arlock);
-        if (ARUSER_WIDTH > 0) {
-            m_aruser.tie_off_input(m_bridge.aruser);
+
+        if (m_version == V_AXI4) {
+            m_arregion.tie_off_input(m_bridge.arregion);
+            m_arqos.tie_off_input(m_bridge.arqos);
+            if (ARUSER_WIDTH > 0) {
+                m_aruser.tie_off_input(m_bridge.aruser);
+            }
         }
 
         m_rvalid.tie_off_output(m_bridge.rvalid, false);
@@ -393,7 +431,7 @@ protected:
         m_rresp.tie_off_output(m_bridge.rresp);
         m_rid.tie_off_output(m_bridge.rid);
         m_rlast.tie_off_output(m_bridge.rlast, false);
-        if (RUSER_WIDTH > 0) {
+        if (m_version == V_AXI4 && RUSER_WIDTH > 0) {
             m_ruser.tie_off_output(m_bridge.ruser);
         }
 
@@ -407,16 +445,21 @@ protected:
             m_checker->awready.bind(m_awready.bridge_in_if());
             m_checker->awaddr.bind(m_awaddr.bridge_in_if());
             m_checker->awprot.bind(m_awprot.bridge_in_if());
-            m_checker->awregion.bind(m_awregion.bridge_in_if());
-            m_checker->awqos.bind(m_awqos.bridge_in_if());
             m_checker->awcache.bind(m_awcache.bridge_in_if());
             m_checker->awburst.bind(m_awburst.bridge_in_if());
             m_checker->awsize.bind(m_awsize.bridge_in_if());
             m_checker->awlen.bind(m_awlen.bridge_in_if());
             m_checker->awid.bind(m_awid.bridge_in_if());
             m_checker->awlock.bind(m_awlock.bridge_in_if());
-            if (AWUSER_WIDTH > 0) {
-                m_checker->awuser.bind(m_awuser.bridge_in_if());
+
+            if (m_version == V_AXI4) {
+                m_checker->awregion.bind(m_awregion.bridge_in_if());
+                m_checker->awqos.bind(m_awqos.bridge_in_if());
+                if (AWUSER_WIDTH > 0) {
+                    m_checker->awuser.bind(m_awuser.bridge_in_if());
+                }
+            } else if (m_version == V_AXI3) {
+                m_checker->wid.bind(m_wid.bridge_in_if());
             }
 
             m_checker->wvalid.bind(m_wvalid.bridge_in_if());
@@ -424,7 +467,7 @@ protected:
             m_checker->wdata.bind(m_wdata.bridge_in_if());
             m_checker->wstrb.bind(m_wstrb.bridge_in_if());
             m_checker->wlast.bind(m_wlast.bridge_in_if());
-            if (WUSER_WIDTH > 0) {
+            if (m_version == V_AXI4 && WUSER_WIDTH > 0) {
                 m_checker->wuser.bind(m_wuser.bridge_in_if());
             }
 
@@ -432,7 +475,7 @@ protected:
             m_checker->bready.bind(m_bready.bridge_in_if());
             m_checker->bresp.bind(m_bresp.bridge_in_if());
             m_checker->bid.bind(m_bid.bridge_in_if());
-            if (BUSER_WIDTH > 0) {
+            if (m_version == V_AXI4 && BUSER_WIDTH > 0) {
                 m_checker->buser.bind(m_buser.bridge_in_if());
             }
 
@@ -440,16 +483,19 @@ protected:
             m_checker->arready.bind(m_arready.bridge_in_if());
             m_checker->araddr.bind(m_araddr.bridge_in_if());
             m_checker->arprot.bind(m_arprot.bridge_in_if());
-            m_checker->arregion.bind(m_arregion.bridge_in_if());
-            m_checker->arqos.bind(m_arqos.bridge_in_if());
             m_checker->arcache.bind(m_arcache.bridge_in_if());
             m_checker->arburst.bind(m_arburst.bridge_in_if());
             m_checker->arsize.bind(m_arsize.bridge_in_if());
             m_checker->arlen.bind(m_arlen.bridge_in_if());
             m_checker->arid.bind(m_arid.bridge_in_if());
             m_checker->arlock.bind(m_arlock.bridge_in_if());
-            if (ARUSER_WIDTH > 0) {
-                m_checker->aruser.bind(m_aruser.bridge_in_if());
+
+            if (m_version == V_AXI4) {
+                m_checker->arregion.bind(m_arregion.bridge_in_if());
+                m_checker->arqos.bind(m_arqos.bridge_in_if());
+                if (ARUSER_WIDTH > 0) {
+                    m_checker->aruser.bind(m_aruser.bridge_in_if());
+                }
             }
 
             m_checker->rvalid.bind(m_rvalid.bridge_in_if());
@@ -458,7 +504,7 @@ protected:
             m_checker->rresp.bind(m_rresp.bridge_in_if());
             m_checker->rid.bind(m_rid.bridge_in_if());
             m_checker->rlast.bind(m_rlast.bridge_in_if());
-            if (RUSER_WIDTH > 0) {
+            if (m_version == V_AXI4 && RUSER_WIDTH > 0) {
                 m_checker->ruser.bind(m_ruser.bridge_in_if());
             }
         }
@@ -496,6 +542,9 @@ protected:
         m_awsize.trace(m_vcd_tf, m_vcd_prefix);
         m_awburst.trace(m_vcd_tf, m_vcd_prefix);
         m_awid.trace(m_vcd_tf, m_vcd_prefix);
+        if (m_version == V_AXI3) {
+            m_wid.trace(m_vcd_tf, m_vcd_prefix);
+        }
         m_wvalid.trace(m_vcd_tf, m_vcd_prefix);
         m_wready.trace(m_vcd_tf, m_vcd_prefix);
         m_wdata.trace(m_vcd_tf, m_vcd_prefix);
@@ -529,6 +578,7 @@ private:
         }
     }
 
+    AXIVersion m_version;
     ResetPolarity m_reset_polarity;
     bool m_strict_upper_bits;
     std::unique_ptr<ResetInverter> m_reset_inv;
@@ -552,6 +602,7 @@ private:
     ManagedPin<LockSigT> m_awlock;
 
     // W
+    ManagedPin<IdSigT> m_wid;
     ManagedPin<bool> m_wvalid;
     ManagedPin<bool> m_wready;
     ManagedPin<sc_dt::sc_bv<DATA_WIDTH>> m_wdata;
@@ -599,6 +650,20 @@ private:
 
     sc_core::sc_trace_file* m_vcd_tf = nullptr;
     std::string m_vcd_prefix;
+};
+
+// Convenience specialization for AMBA AXI3 Master ports:
+// AxLEN_WIDTH = 4 (max 16 beats), AxLOCK_WIDTH = 2, WID enabled, V_AXI3.
+template <int ADDR_WIDTH = 32, int DATA_WIDTH = 32, int ID_WIDTH = 4>
+class Axi3MasterAdapter
+    : public AxiMasterAdapter<ADDR_WIDTH, DATA_WIDTH, ID_WIDTH, 4, 2, 0, 0, 0, 0, 0> {
+public:
+    using Base = AxiMasterAdapter<ADDR_WIDTH, DATA_WIDTH, ID_WIDTH, 4, 2, 0, 0, 0, 0, 0>;
+
+    explicit Axi3MasterAdapter(sc_core::sc_module_name name,
+                               ResetPolarity reset_polarity = ResetPolarity::ActiveLow,
+                               bool strict_upper_bits = true)
+        : Base(name, reset_polarity, strict_upper_bits, V_AXI3) {}
 };
 
 }  // namespace rtl2c

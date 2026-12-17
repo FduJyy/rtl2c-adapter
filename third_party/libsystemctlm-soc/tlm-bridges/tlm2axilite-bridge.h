@@ -479,6 +479,8 @@ private:
 			if (resetn.read() == true) {
 				wrResponses.write(tr);
 			} else {
+				// Abort in-flight transaction on reset (mirrors tlm2axi-bridge.h).
+				abort(tr);
 				wait_for_reset_release();
 			}
 		}
